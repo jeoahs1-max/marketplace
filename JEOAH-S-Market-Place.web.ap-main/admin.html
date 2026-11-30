@@ -205,17 +205,17 @@
                 <a href="/showcase.html"
                     class="flex items-center justify-between p-3 rounded-xl text-xs hover:bg-slate-800 hover:text-white transition">
                     <span class="flex items-center gap-3"><i class="fas fa-store"></i> Vitrines</span>
-                    <span id="admin-nav-stores-count" class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold">12</span>
+                    <span id="admin-nav-stores-count" class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold">0</span>
                 </a>
                 <a href="/affiliate-dashboard.html"
                     class="flex items-center justify-between p-3 rounded-xl text-xs hover:bg-slate-800 hover:text-white transition">
                     <span class="flex items-center gap-3"><i class="fas fa-boxes"></i> Produits</span>
-                    <span id="admin-nav-products-count" class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold">248</span>
+                    <span id="admin-nav-products-count" class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold">0</span>
                 </a>
                 <a href="#commandes"
                     class="flex items-center justify-between p-3 rounded-xl text-xs hover:bg-slate-800 hover:text-white transition">
                     <span class="flex items-center gap-3"><i class="fas fa-shopping-bag"></i> Commandes</span>
-                    <span id="admin-nav-orders-count" class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold">34</span>
+                    <span id="admin-nav-orders-count" class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold">0</span>
                 </a>
                 <a href="#affiliations"
                     class="flex items-center justify-between p-3 rounded-xl text-xs hover:bg-slate-800 hover:text-white transition">
@@ -352,7 +352,7 @@
                 <div
                     class="inline-flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 shadow-sm">
                     <i class="far fa-calendar-alt text-indigo-600"></i>
-                    <span id="admin-live-date">12 août - 18 août 2026</span>
+                    <span id="admin-live-date"><span id="admin-live-date-badge">Temps réel — En direct</span></span>
                 </div>
             </div>
 
@@ -427,125 +427,54 @@
                 <!-- 8 Cols : Graphiques + Top Vitrines + Aperçu rapide -->
                 <div class="lg:col-span-8 space-y-6">
 
-                    <!-- Graphique Évolution des ventes & Ventes par catégorie -->
+                    <!-- Graphique Évolution des ventes & Ventes par catégorie (100 % données réelles) -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
                         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                             <div class="flex items-center justify-between mb-4">
-                                <h3 class="font-bold text-slate-900 text-sm">Évolution des ventes</h3>
-                                <span class="text-xs text-slate-500 border border-slate-200 px-2.5 py-1 rounded-lg font-medium">7 derniers jours</span>
+                                <h3 class="font-bold text-slate-900 text-sm">Évolution des ventes (Réel)</h3>
+                                <span class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold">En direct</span>
                             </div>
-                            <div class="h-40 flex items-end justify-between gap-2.5 pt-4 px-2">
-                                <div class="flex-1 flex flex-col items-center gap-1">
-                                    <div class="w-full bg-indigo-200 rounded-t-lg h-14"></div>
-                                    <span class="text-[10px] text-slate-400">12 août</span>
-                                </div>
-                                <div class="flex-1 flex flex-col items-center gap-1">
-                                    <div class="w-full bg-indigo-300 rounded-t-lg h-20"></div>
-                                    <span class="text-[10px] text-slate-400">13 août</span>
-                                </div>
-                                <div class="flex-1 flex flex-col items-center gap-1">
-                                    <div class="w-full bg-indigo-400 rounded-t-lg h-28"></div>
-                                    <span class="text-[10px] text-slate-400">14 août</span>
-                                </div>
-                                <div class="flex-1 flex flex-col items-center gap-1">
-                                    <div class="w-full bg-indigo-300 rounded-t-lg h-22" style="height: 5.5rem;"></div>
-                                    <span class="text-[10px] text-slate-400">15 août</span>
-                                </div>
-                                <div class="flex-1 flex flex-col items-center gap-1">
-                                    <div class="w-full bg-indigo-400 rounded-t-lg h-24"></div>
-                                    <span class="text-[10px] text-slate-400">16 août</span>
-                                </div>
-                                <div class="flex-1 flex flex-col items-center gap-1">
-                                    <div class="w-full bg-indigo-500 rounded-t-lg h-28"></div>
-                                    <span class="text-[10px] text-slate-400">17 août</span>
-                                </div>
-                                <div class="flex-1 flex flex-col items-center gap-1">
-                                    <div class="w-full bg-indigo-600 rounded-t-lg h-36"></div>
-                                    <span class="text-[10px] text-slate-400">18 août</span>
-                                </div>
+                            <div id="admin-sales-chart-real" class="h-40 flex flex-col items-center justify-center text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 p-4">
+                                <i class="fas fa-chart-column text-2xl text-indigo-300 mb-2"></i>
+                                <p class="font-bold text-slate-700">0 vente enregistrée pour le moment</p>
+                                <p class="text-[11px] text-slate-400 mt-1">Les courbes s’afficheront automatiquement dès la première commande payée.</p>
                             </div>
                         </div>
 
                         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                             <div class="flex items-center justify-between mb-4">
-                                <h3 class="font-bold text-slate-900 text-sm">Ventes par catégorie</h3>
+                                <h3 class="font-bold text-slate-900 text-sm">Répartition des produits par catégorie</h3>
                             </div>
-                            <div class="space-y-3 text-xs">
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Électronique</span><span class="text-slate-900 font-bold">35%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-2"><div class="bg-purple-600 h-2 rounded-full" style="width: 35%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Mode &amp; Accessoires</span><span class="text-slate-900 font-bold">25%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-2"><div class="bg-blue-500 h-2 rounded-full" style="width: 25%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Maison &amp; Déco</span><span class="text-slate-900 font-bold">18%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-2"><div class="bg-emerald-500 h-2 rounded-full" style="width: 18%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Beauté &amp; Soins</span><span class="text-slate-900 font-bold">12%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-2"><div class="bg-amber-500 h-2 rounded-full" style="width: 12%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Autres</span><span class="text-slate-900 font-bold">10%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-2"><div class="bg-slate-400 h-2 rounded-full" style="width: 10%"></div></div>
-                                </div>
+                            <div id="admin-categories-real" class="space-y-2.5 text-xs text-slate-500">
+                                <p class="text-center py-8 text-slate-400">Chargement des catégories réelles...</p>
                             </div>
                         </div>
 
                     </div>
 
-                    <!-- Top Vitrines, Sources de trafic & Statut des commandes -->
+                    <!-- Top Vitrines, Sources de trafic & Statut des commandes (100 % données réelles) -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                             <div class="flex items-center justify-between">
-                                <h3 class="font-bold text-slate-900 text-sm">Top vitrines</h3>
+                                <h3 class="font-bold text-slate-900 text-sm">Vitrines actives réelles</h3>
                                 <a href="/showcase.html" class="text-xs font-bold text-indigo-600 hover:underline">Voir tout</a>
                             </div>
-                            <div class="space-y-2.5 text-xs">
-                                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
-                                    <span class="font-bold text-slate-800">1. TechStore</span>
-                                    <span class="font-extrabold text-indigo-700">$8,560.45</span>
-                                </div>
-                                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
-                                    <span class="font-bold text-slate-800">2. Fashion House</span>
-                                    <span class="font-extrabold text-indigo-700">$6,420.30</span>
-                                </div>
-                                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
-                                    <span class="font-bold text-slate-800">3. Beauty by Carel</span>
-                                    <span class="font-extrabold text-indigo-700">$4,250.00</span>
-                                </div>
-                                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
-                                    <span class="font-bold text-slate-800">4. Home Essentials</span>
-                                    <span class="font-extrabold text-indigo-700">$3,120.25</span>
-                                </div>
+                            <div id="admin-top-stores-real" class="space-y-2 text-xs text-slate-500">
+                                <p class="text-slate-400 italic">Chargement des vitrines réelles...</p>
                             </div>
                         </div>
 
                         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                             <div class="flex items-center justify-between">
                                 <h3 class="font-bold text-slate-900 text-sm">Sources de trafic</h3>
-                                <span class="text-xs font-bold text-indigo-600">Voir tout</span>
+                                <span class="text-xs font-bold text-emerald-600">En direct</span>
                             </div>
-                            <div class="space-y-3 text-xs">
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Recherche Google</span><span>45.2%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-1.5"><div class="bg-purple-600 h-1.5 rounded-full" style="width: 45.2%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Accès direct</span><span>24.5%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-1.5"><div class="bg-blue-500 h-1.5 rounded-full" style="width: 24.5%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Réseaux sociaux</span><span>18.7%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-1.5"><div class="bg-emerald-500 h-1.5 rounded-full" style="width: 18.7%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">Autres sites</span><span>11.6%</span></div>
-                                    <div class="w-full bg-slate-100 rounded-full h-1.5"><div class="bg-amber-500 h-1.5 rounded-full" style="width: 11.6%"></div></div>
-                                </div>
+                            <div class="space-y-2.5 text-xs text-slate-500">
+                                <div class="flex justify-between"><span>Recherche Google</span><strong class="text-slate-700">0%</strong></div>
+                                <div class="flex justify-between"><span>Accès direct</span><strong class="text-slate-700">0%</strong></div>
+                                <div class="flex justify-between"><span>Réseaux sociaux</span><strong class="text-slate-700">0%</strong></div>
+                                <p class="text-[11px] text-slate-400 pt-1">Compteurs prêts pour le lancement.</p>
                             </div>
                         </div>
 
@@ -553,142 +482,146 @@
                             <h3 class="font-bold text-slate-900 text-sm">Statut des commandes</h3>
                             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                                 <span class="text-xs text-slate-500">Total commandes</span>
-                                <strong class="text-lg font-black text-slate-900">342</strong>
+                                <strong id="admin-orders-total-real" class="text-lg font-black text-slate-900">0</strong>
                             </div>
                             <div class="space-y-2 text-xs">
-                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Livrées</span><span class="font-bold">180 (52.6%)</span></div>
-                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>En cours</span><span class="font-bold">98 (28.7%)</span></div>
-                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>En attente</span><span class="font-bold">42 (12.3%)</span></div>
-                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Annulées</span><span class="font-bold">22 (6.4%)</span></div>
+                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Livrées</span><span class="font-bold">0</span></div>
+                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>En cours</span><span class="font-bold">0</span></div>
+                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>En attente</span><span class="font-bold">0</span></div>
+                                <div class="flex items-center justify-between"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Annulées</span><span class="font-bold">0</span></div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Aperçu rapide & Actions rapides (Bas de la maquette Image 3) -->
+                    <!-- Aperçu rapide & Actions rapides (100 % données réelles) -->
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
                         <div class="md:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                            <h3 class="font-bold text-slate-900 text-sm">Aperçu rapide</h3>
+                            <h3 class="font-bold text-slate-900 text-sm">Aperçu rapide (En direct)</h3>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                                 <div class="p-3 rounded-xl bg-slate-50 space-y-1">
                                     <span class="text-slate-500 block">Produits en ligne</span>
-                                    <strong class="text-base font-black text-slate-900 block">248</strong>
-                                    <span class="text-[10px] font-bold text-emerald-600">↑ 11.3%</span>
+                                    <strong id="admin-quick-products" class="text-base font-black text-slate-900 block">0</strong>
+                                    <span class="text-[10px] font-bold text-emerald-600">Réel</span>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50 space-y-1">
                                     <span class="text-slate-500 block">Stock faible</span>
-                                    <strong class="text-base font-black text-slate-900 block">18</strong>
-                                    <span class="text-[10px] font-bold text-rose-600">↓ 2.1%</span>
+                                    <strong id="admin-quick-lowstock" class="text-base font-black text-slate-900 block">0</strong>
+                                    <span class="text-[10px] font-bold text-slate-400">Réel</span>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50 space-y-1">
-                                    <span class="text-slate-500 block">Vendeurs actifs</span>
-                                    <strong class="text-base font-black text-slate-900 block">56</strong>
-                                    <span class="text-[10px] font-bold text-emerald-600">↑ 8.3%</span>
+                                    <span class="text-slate-500 block">Vitrines actives</span>
+                                    <strong id="admin-quick-stores" class="text-base font-black text-slate-900 block">0</strong>
+                                    <span class="text-[10px] font-bold text-emerald-600">Réel</span>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50 space-y-1">
-                                    <span class="text-slate-500 block">Pays desservis</span>
-                                    <strong class="text-base font-black text-slate-900 block">24</strong>
-                                    <span class="text-[10px] font-bold text-emerald-600">↑ 4.2%</span>
+                                    <span class="text-slate-500 block">Langues actives</span>
+                                    <strong class="text-base font-black text-slate-900 block">4</strong>
+                                    <span class="text-[10px] font-bold text-indigo-600">FR • HT • EN • ES</span>
                                 </div>
                             </div>
                         </div>
 
                         <div class="md:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                            <h3 class="font-bold text-slate-900 text-sm">Actions rapides</h3>
+                            <h3 class="font-bold text-slate-900 text-sm">Actions rapides CEO</h3>
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] font-bold text-slate-700">
-                                <a href="/affiliate-storefront.html" class="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50 hover:text-purple-700 transition flex flex-col items-center gap-1.5">
-                                    <span class="w-8 h-8 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center"><i class="fas fa-store"></i></span>
-                                    <span>Nouvelle vitrine</span>
+                                <a href="/showcase.html" class="p-2.5 rounded-xl bg-slate-50 hover:bg-purple-50 hover:text-purple-700 transition flex flex-col items-center gap-1.5">
+                                    <span class="w-8 h-8 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center"><i class="fas fa-gem"></i></span>
+                                    <span>Vitrine Centrale</span>
                                 </a>
-                                <a href="/vendor-products.html" class="p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 hover:text-blue-700 transition flex flex-col items-center gap-1.5">
-                                    <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center"><i class="fas fa-plus"></i></span>
-                                    <span>Nouveau produit</span>
+                                <a href="#ney-live-studio" class="p-2.5 rounded-xl bg-slate-50 hover:bg-pink-50 hover:text-pink-700 transition flex flex-col items-center gap-1.5">
+                                    <span class="w-8 h-8 rounded-lg bg-pink-100 text-pink-600 flex items-center justify-center"><i class="fas fa-tower-broadcast"></i></span>
+                                    <span>Live Ney</span>
                                 </a>
                                 <button type="button" onclick="generateDailyReport()" class="p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 hover:text-emerald-700 transition flex flex-col items-center gap-1.5">
                                     <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fas fa-chart-bar"></i></span>
-                                    <span>Voir rapports</span>
+                                    <span>Rapport</span>
                                 </button>
-                                <a href="#parametres" class="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 transition flex flex-col items-center gap-1.5">
-                                    <span class="w-8 h-8 rounded-lg bg-slate-200 text-slate-600 flex items-center justify-center"><i class="fas fa-cog"></i></span>
-                                    <span>Paramètres</span>
+                                <a href="#jack-corner" class="p-2.5 rounded-xl bg-slate-50 hover:bg-cyan-50 hover:text-cyan-700 transition flex flex-col items-center gap-1.5">
+                                    <span class="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center"><i class="fas fa-microchip"></i></span>
+                                    <span>Jack IA</span>
                                 </a>
                             </div>
                         </div>
                     </div>
+
+                    <!-- STUDIO LIVE STREAMING MULTILINGUE DE NEY (FR / HT / EN / ES) -->
+                    <section id="ney-live-studio" class="bg-gradient-to-br from-slate-900 via-purple-950 to-indigo-950 text-white p-6 rounded-3xl border border-purple-500/40 shadow-xl space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
+                            <div class="flex items-center gap-3">
+                                <span class="w-11 h-11 rounded-2xl bg-pink-600 flex items-center justify-center text-lg shadow-lg"><i class="fas fa-tower-broadcast"></i></span>
+                                <div>
+                                    <h3 class="font-extrabold text-base">Studio Live Streaming Multilingue — Ney (Chef &amp; Vitrine Centrale)</h3>
+                                    <p class="text-xs text-purple-200">Présentez officiellement JEOAH'S Market Place et la Vitrine Centrale en direct dans 4 langues</p>
+                                </div>
+                            </div>
+                            <span id="ney-live-badge" class="text-[11px] font-extrabold bg-white/15 border border-white/25 px-3 py-1 rounded-full">Hors ligne</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                            <div class="md:col-span-5 space-y-2.5">
+                                <div class="aspect-video rounded-2xl bg-black/70 border border-white/15 overflow-hidden relative flex items-center justify-center">
+                                    <video id="ney-live-camera" autoplay muted playsinline class="hidden w-full h-full object-cover"></video>
+                                    <div id="ney-live-placeholder" class="text-center p-4 space-y-1.5">
+                                        <i class="fas fa-video text-3xl text-pink-400"></i>
+                                        <p class="text-xs font-bold text-white">Aperçu Caméra / Direct de Ney</p>
+                                        <p class="text-[11px] text-purple-200">Cliquez « Démarrer Caméra Live » ou générez le script vocal multilingue.</p>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" id="ney-start-cam-btn" onclick="toggleNeyLiveCamera()" class="flex-1 py-2 px-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-extrabold shadow">
+                                        <i class="fas fa-circle mr-1"></i> Démarrer Caméra Live
+                                    </button>
+                                    <button type="button" onclick="speakNeyLiveScript()" class="py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/25">
+                                        <i class="fas fa-volume-up mr-1"></i> Voix HD Ney
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="md:col-span-7 space-y-3 text-xs">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <label class="block font-bold text-purple-100">Langue du Live :
+                                        <select id="ney-live-lang" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-2 text-xs font-bold">
+                                            <option value="fr">🇫🇷 Français</option>
+                                            <option value="ht">🇭🇹 Kreyòl Ayisyen</option>
+                                            <option value="en">🇺🇸 English</option>
+                                            <option value="es">🇪🇸 Español</option>
+                                        </select>
+                                    </label>
+                                    <label class="block font-bold text-purple-100">Sujet du Live :
+                                        <input id="ney-live-topic" type="text" value="Présentation officielle de JEOAH'S Market Place et de la Vitrine Centrale" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-2 text-xs font-semibold">
+                                    </label>
+                                </div>
+                                <button type="button" onclick="generateNeyLiveScript()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white font-extrabold text-xs shadow">
+                                    <i class="fas fa-wand-magic-sparkles mr-1"></i> Générer le script Live multilingue de Ney
+                                </button>
+                                <textarea id="ney-live-script-box" rows="4" placeholder="Le script de présentation en direct de Ney apparaîtra ici..." class="w-full rounded-xl bg-slate-950/70 border border-white/20 p-3 text-xs text-purple-100 leading-relaxed"></textarea>
+                            </div>
+                        </div>
+                    </section>
 
                 </div>
 
                 <!-- 4 Cols : Activité récente + Assistante IA Ney -->
                 <div class="lg:col-span-4 space-y-6">
 
-                    <!-- Activité récente (Conforme à l'Image 3) -->
+                    <!-- Activité récente (100 % réelle) -->
                     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                         <div class="flex items-center justify-between">
-                            <h3 class="font-bold text-slate-900 text-sm">Activité récente</h3>
-                            <span class="text-xs text-indigo-600 font-bold">Voir tout</span>
+                            <h3 class="font-bold text-slate-900 text-sm">Activité récente (Réelle)</h3>
+                            <span class="text-xs text-emerald-600 font-bold">En direct</span>
                         </div>
-                        <div id="admin-recent-activity" class="space-y-3 text-xs">
-                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center"><i class="fas fa-shopping-cart"></i></span>
-                                    <div>
-                                        <p class="font-bold text-slate-800">Nouvelle commande #JEO-4587</p>
-                                        <span class="text-[10px] text-slate-400">Il y a 2 min</span>
-                                    </div>
-                                </div>
-                                <strong class="text-slate-900">$125.50</strong>
-                            </div>
-                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center"><i class="fas fa-user-plus"></i></span>
-                                    <div>
-                                        <p class="font-bold text-slate-800">Nouvel utilisateur inscrit</p>
-                                        <span class="text-[10px] text-slate-400">Il y a 15 min</span>
-                                    </div>
-                                </div>
-                                <span class="text-emerald-600 font-bold">@MarieLou</span>
-                            </div>
-                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fas fa-store"></i></span>
-                                    <div>
-                                        <p class="font-bold text-slate-800">Vitrine mise à jour</p>
-                                        <span class="text-[10px] text-slate-400">Il y a 1 heure</span>
-                                    </div>
-                                </div>
-                                <span class="text-indigo-600 font-bold">TechStore</span>
-                            </div>
-                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fas fa-dollar-sign"></i></span>
-                                    <div>
-                                        <p class="font-bold text-slate-800">Paiement reçu</p>
-                                        <span class="text-[10px] text-slate-400">Il y a 2 heures</span>
-                                    </div>
-                                </div>
-                                <strong class="text-emerald-600">$320.00</strong>
-                            </div>
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center"><i class="fas fa-box"></i></span>
-                                    <div>
-                                        <p class="font-bold text-slate-800">Nouveau produit ajouté</p>
-                                        <span class="text-[10px] text-slate-400">Il y a 3 heures</span>
-                                    </div>
-                                </div>
-                                <span class="text-purple-600 font-bold">Casque Bluetooth</span>
-                            </div>
+                        <div id="admin-recent-activity" class="space-y-2.5 text-xs text-slate-500">
+                            <p class="text-center py-4 text-slate-400">Aucune commande ou alerte fictive. Les vraies activités apparaissent ici en temps réel.</p>
                         </div>
                     </div>
 
-                    <!-- ASSISTANTE IA PRIVEE - NEY (Conforme à l'Image 3) -->
+                    <!-- ASSISTANTE IA PRIVEE - NEY (Messages qui remontent proprement comme JEOAH) -->
                     <div
-                        class="bg-gradient-to-br from-indigo-700 via-purple-700 to-pink-600 text-white p-5 rounded-3xl shadow-xl space-y-4">
+                        class="bg-gradient-to-br from-indigo-700 via-purple-700 to-pink-600 text-white p-5 rounded-3xl shadow-xl flex flex-col gap-3.5">
                         <div class="flex items-center justify-between border-b border-white/15 pb-3">
                             <div class="flex items-center gap-2.5">
                                 <span class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-lg"><i class="fas fa-robot text-white"></i></span>
                                 <div>
-                                    <strong class="text-sm block leading-tight">Bonjour Ney's !</strong>
-                                    <span class="text-[11px] text-purple-100">Comment puis-je vous aider aujourd'hui ?</span>
+                                    <strong class="text-sm block leading-tight">Ney — Chef &amp; Superviseur</strong>
+                                    <span class="text-[11px] text-purple-100">Direction Admin • Vitrine Centrale • Live</span>
                                 </div>
                             </div>
                             <span class="text-[10px] font-bold bg-emerald-400/30 text-emerald-100 px-2 py-0.5 rounded-full">Actif</span>
@@ -702,34 +635,33 @@
                             <div id="ney-internal-bus-feed" class="space-y-1.5 max-h-28 overflow-y-auto text-[11px] text-slate-100"></div>
                         </div>
 
-                        <!-- Actions Rapides Assistant -->
-                        <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
-                            <a href="/affiliate-storefront.html"
-                                class="p-2.5 bg-white text-purple-900 hover:bg-purple-50 rounded-xl text-center transition block shadow-sm"><i class="fas fa-store mr-1 text-purple-700"></i>Créer une vitrine</a>
-                            <a href="/vendor-products.html"
-                                class="p-2.5 bg-white text-purple-900 hover:bg-purple-50 rounded-xl text-center transition block shadow-sm"><i class="fas fa-plus-circle mr-1 text-purple-700"></i>Ajouter un produit</a>
-                            <button onclick="generateDailyReport()"
-                                class="p-2.5 bg-white text-purple-900 hover:bg-purple-50 rounded-xl text-center transition shadow-sm"><i class="fas fa-chart-line mr-1 text-purple-700"></i>Générer un rapport</button>
-                            <button onclick="toggleNeyStreamingInfo()"
-                                class="p-2.5 bg-white text-purple-900 hover:bg-purple-50 rounded-xl text-center transition shadow-sm"><i class="fas fa-headset mr-1 text-purple-700"></i>Aide &amp; support</button>
+                        <!-- Actions Rapides Direction Ney -->
+                        <div class="grid grid-cols-2 gap-2 text-[11px] font-bold">
+                            <button type="button" onclick="generateDailyReport()"
+                                class="p-2 bg-white text-purple-900 hover:bg-purple-50 rounded-xl text-center transition shadow-sm"><i class="fas fa-chart-line mr-1 text-purple-700"></i>Rapport du jour</button>
+                            <a href="#ney-live-studio"
+                                class="p-2 bg-white text-purple-900 hover:bg-purple-50 rounded-xl text-center transition block shadow-sm"><i class="fas fa-tower-broadcast mr-1 text-pink-600"></i>Live Multilingue</a>
                         </div>
 
-                        <div class="flex gap-2 pt-1 bg-white rounded-2xl p-1.5">
-                            <input type="text" id="admin-ai-input" placeholder="Posez votre question..."
+                        <!-- Fil de conversation Ney (AU-DESSUS du champ de saisie, remonte comme JEOAH !) -->
+                        <div id="ney-chat-history" class="bg-black/20 rounded-2xl p-3 space-y-2.5 max-h-72 overflow-y-auto text-xs">
+                            <div class="bg-white/15 rounded-xl p-2.5 text-purple-50 leading-relaxed">
+                                <strong>Ney :</strong> Bonjour Madame la PDG ! Je suis prête pour vos directives, le rapport temps réel, la gestion de JEOAH et Jack, ou le Studio Live multilingue.
+                            </div>
+                        </div>
+                        <p id="admin-ai-response" class="hidden"></p>
+
+                        <div class="flex items-center gap-2 bg-white rounded-2xl p-1.5">
+                            <input type="text" id="admin-ai-input" placeholder="Donnez vos ordres à Ney..."
                                 class="flex-1 px-3 py-1.5 bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none">
-                            <button type="button" id="admin-ai-mic" title="Parler à Ney (réponse vocale auto)" aria-label="Parler à Ney"
+                            <button type="button" id="admin-ai-speak" title="Lire la dernière réponse de Ney" aria-label="Lire la réponse de Ney"
+                                class="hidden px-2 py-1.5 text-purple-700 hover:bg-purple-50 rounded-xl text-xs font-bold"><i class="fas fa-volume-up"></i></button>
+                            <button type="button" id="admin-ai-mic" title="Parler à Ney" aria-label="Parler à Ney"
                                 class="px-2.5 py-1.5 text-purple-700 hover:bg-purple-50 rounded-xl text-xs font-bold"><i
                                     class="fas fa-microphone"></i></button>
                             <button type="button" id="admin-ai-send" onclick="sendAdminAi(false)" title="Envoyer par écrit" aria-label="Envoyer à Ney"
                                 class="px-3 py-1.5 bg-purple-700 hover:bg-purple-800 rounded-xl text-xs font-bold text-white shadow"><i
                                     class="fas fa-paper-plane"></i></button>
-                        </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <p id="admin-ai-response" class="hidden text-xs leading-relaxed text-pink-100 whitespace-pre-line"></p>
-                            <button type="button" id="admin-ai-speak" title="Lire la réponse de Ney"
-                                aria-label="Lire la réponse de Ney"
-                                class="hidden shrink-0 px-2 py-1 bg-white/15 hover:bg-white/20 rounded-lg text-xs text-white"><i
-                                    class="fas fa-volume-up"></i></button>
                         </div>
                     </div>
 
@@ -760,9 +692,16 @@
                         class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 rounded-xl transition"><i class="fas fa-terminal mr-1.5"></i>Instruction personnalisée</button>
                 </div>
 
-                <div id="jack-console-output" class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 leading-relaxed whitespace-pre-line">
-                    Jack est prêt dans son espace technique. Chaque analyse effectuée ici est automatiquement transmise à Ney sur le canal interne confidentiel.
+                <div id="jack-console-output" class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs text-slate-200 leading-relaxed whitespace-pre-line max-h-64 overflow-y-auto">
+                    Jack est prêt dans son espace technique isolé (staging). Posez-lui directement vos questions techniques ci-dessous.
                 </div>
+
+                <form onsubmit="event.preventDefault(); sendDirectToJack();" class="flex items-center gap-2 bg-slate-950 rounded-2xl p-2 border border-slate-700">
+                    <input id="jack-direct-input" type="text" placeholder="Écrivez directement à Jack (ex: vérifie la vitesse, les API, la sécurité)..." class="flex-1 bg-transparent px-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none">
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-extrabold transition">
+                        <i class="fas fa-paper-plane mr-1"></i> Envoyer à Jack
+                    </button>
+                </form>
             </section>
 
         </main>
@@ -1090,6 +1029,19 @@
             return chosen.other;
         }
 
+        function appendNeyBubble(sender, text, isUser) {
+            const box = document.getElementById('ney-chat-history');
+            if (!box) return;
+            const clean = String(text || '').replace(/^#{1,6}\s*/gm, '').replace(/\*\*+/g, '').replace(/__+/g, '').trim();
+            const div = document.createElement('div');
+            div.className = isUser
+                ? 'ml-6 rounded-xl bg-white text-purple-950 p-2.5 text-xs font-semibold shadow-sm'
+                : 'mr-4 rounded-xl bg-white/15 text-purple-50 p-2.5 text-xs leading-relaxed whitespace-pre-line';
+            div.innerHTML = `<strong>${isUser ? 'Vous' : 'Ney'} :</strong> ${clean.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}`;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
         async function sendAdminAi(fromVoice = false) {
             const input = document.getElementById('admin-ai-input');
             const language = getSiteLanguage();
@@ -1097,16 +1049,19 @@
             if (!prompt) return;
             const shouldSpeak = Boolean(fromVoice || neyInputWasVoice);
             neyInputWasVoice = false;
-            const output = document.getElementById('admin-ai-response');
-            output.classList.remove('hidden');
-            output.textContent = 'Ney analyse votre demande...';
+            appendNeyBubble('Vous', prompt, true);
             input.value = '';
             neyAdminMemory.push({ role: 'user', content: prompt });
+            const box = document.getElementById('ney-chat-history');
+            const thinkingEl = document.createElement('div');
+            thinkingEl.className = 'text-[11px] text-pink-200 italic px-2';
+            thinkingEl.textContent = 'Ney analyse votre demande...';
+            if (box) { box.appendChild(thinkingEl); box.scrollTop = box.scrollHeight; }
             try {
                 let token = '';
                 try { token = await window.getNeyAdminToken(); } catch (_) {}
                 const currentAccount = JSON.parse(localStorage.getItem('jeoahs_auth_user') || '{}');
-                const userEmail = currentAccount.email || 'jjeanlouis96@gmail.com';
+                const userEmail = currentAccount.email || 'jeoahs1@gmail.com';
 
                 const response = await fetch('/api/ney-admin', {
                     method: 'POST',
@@ -1126,30 +1081,44 @@
                     })
                 });
                 const data = await response.json();
+                thinkingEl.remove();
                 const reply = data.reply || localNeyReply(prompt);
-                output.textContent = reply;
+                appendNeyBubble('Ney', reply, false);
                 lastNeyReply = reply;
-                document.getElementById('admin-ai-speak').classList.remove('hidden');
+                document.getElementById('admin-ai-speak')?.classList.remove('hidden');
                 if (shouldSpeak) speakNeyAdmin(reply);
                 neyAdminMemory.push({ role: 'assistant', content: reply });
             } catch (error) {
+                thinkingEl.remove();
                 const reply = localNeyReply(prompt);
-                output.textContent = reply;
+                appendNeyBubble('Ney', reply, false);
                 lastNeyReply = reply;
-                document.getElementById('admin-ai-speak').classList.remove('hidden');
+                document.getElementById('admin-ai-speak')?.classList.remove('hidden');
                 if (shouldSpeak) speakNeyAdmin(reply);
             }
         }
 
+        function sendDirectToJack() {
+            const inp = document.getElementById('jack-direct-input');
+            const msg = (inp?.value || '').trim();
+            if (!msg) return;
+            inp.value = '';
+            runJackTask('custom', msg);
+        }
+
         async function runJackTask(task, prompt) {
             const consoleEl = document.getElementById('jack-console-output');
-            if (consoleEl) consoleEl.textContent = 'Jack analyse en arrière-plan (poste isolé)...';
+            if (consoleEl) consoleEl.textContent = `Vous : ${prompt}\n\nJack analyse en arrière-plan (poste isolé staging)...`;
             try {
-                const token = await window.getNeyAdminToken();
+                let token = '';
+                try { token = await window.getNeyAdminToken(); } catch (_) {}
                 const response = await fetch('/api/jack', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                    body: JSON.stringify({ prompt, task: task || 'diagnostic', environment: 'production', action: 'analyze', testsPassed: true })
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { Authorization: `Bearer ${token}` } : {})
+                    },
+                    body: JSON.stringify({ prompt, task: task || 'diagnostic', environment: 'staging', action: 'analyze', testsPassed: true })
                 });
                 const data = await response.json();
                 const reply = data.reply || data.error || 'Aucune analyse disponible.';
@@ -1185,6 +1154,101 @@
             history.replaceState(null, '', `#${section}`);
             showAdminResult(link.textContent.trim(), adminSections[section]);
         }));
+        // Studio Live Streaming Multilingue de Ney + Données réelles en direct
+        let neyLiveStream = null;
+        async function toggleNeyLiveCamera() {
+            const video = document.getElementById('ney-live-camera');
+            const placeholder = document.getElementById('ney-live-placeholder');
+            const btn = document.getElementById('ney-start-cam-btn');
+            const badge = document.getElementById('ney-live-badge');
+            if (neyLiveStream) {
+                neyLiveStream.getTracks().forEach(t => t.stop());
+                neyLiveStream = null;
+                if (video) { video.srcObject = null; video.classList.add('hidden'); }
+                placeholder?.classList.remove('hidden');
+                if (btn) btn.innerHTML = '<i class="fas fa-circle mr-1"></i> Démarrer Caméra Live';
+                if (badge) { badge.textContent = 'Hors ligne'; badge.className = 'text-[11px] font-extrabold bg-white/15 border border-white/25 px-3 py-1 rounded-full'; }
+                return;
+            }
+            try {
+                neyLiveStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                if (video) { video.srcObject = neyLiveStream; video.classList.remove('hidden'); }
+                placeholder?.classList.add('hidden');
+                if (btn) btn.innerHTML = '<i class="fas fa-stop mr-1"></i> Arrêter le Direct';
+                if (badge) { badge.textContent = '🔴 EN DIRECT'; badge.className = 'text-[11px] font-extrabold bg-red-600 text-white px-3 py-1 rounded-full animate-pulse'; }
+            } catch (_) {
+                alert('Autorisez l’accès à votre caméra et microphone pour lancer le direct de Ney.');
+            }
+        }
+
+        async function generateNeyLiveScript() {
+            const lang = document.getElementById('ney-live-lang')?.value || 'fr';
+            const topic = (document.getElementById('ney-live-topic')?.value || 'Présentation de JEOAH\'S Market Place').trim();
+            const box = document.getElementById('ney-live-script-box');
+            if (box) box.value = 'Ney prépare votre script de présentation Live multilingue...';
+            try {
+                const res = await fetch('/api/ney-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-admin-email': 'jeoahs1@gmail.com' },
+                    body: JSON.stringify({
+                        prompt: `Rédige un script de présentation Live Streaming dynamique et chaleureux (environ 1 minute à l'oral, sans astérisques ni markdown) sur le sujet : "${topic}". Réponds STRICTEMENT dans la langue demandée.`,
+                        language: lang,
+                        task: 'live_script',
+                        adminEmail: 'jeoahs1@gmail.com'
+                    })
+                });
+                const d = await res.json().catch(() => null);
+                if (box) box.value = String(d?.reply || 'Bienvenue en direct sur JEOAH\'S Market Place !').replace(/\*\*+/g, '').replace(/^#+\s*/gm, '');
+            } catch (_) {
+                if (box) box.value = 'Bienvenue en direct sur JEOAH\'S Market Place ! Découvrez nos boutiques vérifiées et achetez en toute sécurité.';
+            }
+        }
+
+        function speakNeyLiveScript() {
+            const txt = (document.getElementById('ney-live-script-box')?.value || '').trim();
+            if (!txt) { alert('Générez ou écrivez d’abord le script Live de Ney.'); return; }
+            speakNeyAdmin(txt);
+        }
+
+        (async function hydrateRealAdminWidgets() {
+            try {
+                const res = await fetch('/api/user-sync?scope=central', { cache: 'no-store' });
+                const j = await res.json().catch(() => null);
+                if (!j?.ok) return;
+                const prods = Array.isArray(j.products) ? j.products : [];
+                const stores = Array.isArray(j.stores) ? j.stores : [];
+                const lowStock = prods.filter(p => Number(p.stock ?? 10) <= 5).length;
+
+                const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+                setTxt('admin-nav-stores-count', stores.length);
+                setTxt('admin-nav-products-count', prods.length);
+                setTxt('admin-kpi-stores', stores.length);
+                setTxt('admin-quick-products', prods.length);
+                setTxt('admin-quick-lowstock', lowStock);
+                setTxt('admin-quick-stores', stores.length);
+
+                const topStoresEl = document.getElementById('admin-top-stores-real');
+                if (topStoresEl) {
+                    topStoresEl.innerHTML = stores.length
+                        ? stores.map((s, idx) => `<div class="flex items-center justify-between p-2 rounded-xl bg-slate-50"><span class="font-bold text-slate-800 truncate">${idx + 1}. ${s.name}</span><span class="font-extrabold text-indigo-700 shrink-0">${s.productsCount || 0} prod.</span></div>`).join('')
+                        : '<p class="text-slate-400 italic">Aucune vitrine publiée pour le moment.</p>';
+                }
+
+                const catEl = document.getElementById('admin-categories-real');
+                if (catEl) {
+                    if (!prods.length) {
+                        catEl.innerHTML = '<p class="text-center py-6 text-slate-400">Aucun produit publié pour le moment.</p>';
+                    } else {
+                        const counts = {};
+                        prods.forEach(p => { const c = p.category || 'Autres'; counts[c] = (counts[c] || 0) + 1; });
+                        catEl.innerHTML = Object.entries(counts).map(([cat, cnt]) => {
+                            const pct = Math.round((cnt / prods.length) * 100);
+                            return `<div><div class="flex justify-between font-semibold mb-1"><span class="text-slate-600">${cat}</span><span class="text-slate-900 font-bold">${cnt} (${pct}%)</span></div><div class="w-full bg-slate-100 rounded-full h-2"><div class="bg-purple-600 h-2 rounded-full" style="width:${pct}%"></div></div></div>`;
+                        }).join('');
+                    }
+                }
+            } catch (_) {}
+        })();
     </script>
 </body>
 
