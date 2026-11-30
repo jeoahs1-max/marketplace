@@ -83,7 +83,7 @@ module.exports = async (req, res) => {
               }
             });
 
-            if (sfVen.storeName || venList.length) {
+            if ((sfVen.storeName || venList.length) && String(d.email || docSnap.id).toLowerCase() !== 'jeoahs1@gmail.com') {
               storesMap.set(`${d.email || docSnap.id}::vendeur`, {
                 id: docSnap.id,
                 role: 'vendeur',
@@ -93,7 +93,7 @@ module.exports = async (req, res) => {
                 productsCount: venList.length
               });
             }
-            if (sfAff.storeName || affList.length) {
+            if ((sfAff.storeName || affList.length) && String(d.email || docSnap.id).toLowerCase() !== 'jeoahs1@gmail.com') {
               storesMap.set(`${d.email || docSnap.id}::affilie`, {
                 id: docSnap.id,
                 role: 'affilie',

@@ -1,0 +1,127 @@
+// api/compare-prices.js - Comparateur de prix en direct (API Officielle AliExpress Affiliates + Résumé d'achat JEOAH)
+const crypto = require('crypto');
+
+function signAliExpress(params, appSecret) {
+  const sortedKeys = Object.keys(params).sort();
+  let base = '';
+  for (const k of sortedKeys) {
+    if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+      base += k + String(params[k]);
+    }
+  }
+  return crypto.createHmac('sha256', appSecret).update(base, 'utf8').digest('hex').toUpperCase();
+}
+
+async function queryAliExpressLive(keywords, trackingId = 'default') {
+  const appKey = process.env.ALIEXPRESS_APP_KEY;
+  const appSecret = process.env.ALIEXPRESS_APP_SECRET;
+  if (!appKey || !appSecret) return null;
+
+  const cleanKeywords = String(keywords || '')
+    .replace(/[^\w\s-]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length > 1)
+    .slice(0, 6)
+    .join(' ');
+  if (!cleanKeywords) return null;
+
+  const params = {
+    app_key: appKey,
+    method: 'aliexpress.affiliate.product.query',
+    sign_method: 'sha256',
+    timestamp: String(Date.now()),
+    keywords: cleanKeywords,
+    target_currency: 'USD',
+    target_language: 'FR',
+    tracking_id: trackingId || 'default',
+    page_no: '1',
+    page_size: '5',
+    sort: 'LAST_VOLUME_DESC'
+  };
+  params.sign = signAliExpress(params, appSecret);
+
+  const qs = new URLSearchParams(params).toString();
+  const resp = await fetch(`https://api-sg.aliexpress.com/sync?${qs}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' }
+  });
+  const data = await resp.json().catch(() => null);
+  const products =
+    data?.aliexpress_affiliate_product_query_response?.resp_result?.result?.products?.product || [];
+  if (!Array.isArray(products) || !products.length) return null;
+
+  const best = products[0];
+  const rawPrice = best.target_sale_price || best.sale_price || best.target_original_price || '';
+  const priceNum = parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
+  return {
+    platform: 'AliExpress',
+    title: best.product_title || cleanKeywords,
+    price: priceNum > 0 ? `$${priceNum.toFixed(2)}` : '',
+    priceNum,
+    imageUrl: best.product_main_image_url || '',
+    url: best.promotion_link || best.product_detail_url || ''
+  };
+}
+
+function buildJeoahBuyerSummary(productName, offers) {
+  const priced = offers
+    .map(o => ({
+      platform: o.platform,
+      priceStr: o.price,
+      num: parseFloat(String(o.price || '').replace(/[^0-9.]/g, '')) || 0
+    }))
+    .filter(o => o.num > 0)
+    .sort((a, b) => a.num - b.num);
+
+  if (priced.length >= 2) {
+    const cheapest = priced[0];
+    const highest = priced[priced.length - 1];
+    const diff = (highest.num - cheapest.num).toFixed(2);
+    return `💡 Conseil JEOAH pour « ${String(productName || 'ce produit').slice(0, 48)} » : l’offre la plus économique est sur ${cheapest.platform} (${cheapest.priceStr}, soit $${diff} de moins que ${highest.platform} à ${highest.priceStr}). Choisissez Amazon pour une livraison ultra-rapide et garantie officielle, ou ${cheapest.platform} pour payer le prix le plus bas.`;
+  }
+  if (priced.length === 1) {
+    const only = priced[0];
+    return `💡 Conseil JEOAH : le prix vérifié sur ${only.platform} est de ${only.priceStr}. Cliquez aussi sur les offres comparatives ci-dessous pour vérifier les promos flash du jour avant de commander.`;
+  }
+  return `💡 Conseil JEOAH : comparez les tarifs en direct sur chaque plateforme partenaire ci-dessous (Amazon pour la rapidité, AliExpress et Shein pour les petits prix) puis commandez sur celle qui correspond le mieux à votre budget.`;
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
+
+  try {
+    const { productName = '', offers = [], aliexpressTrackingId = 'default' } = req.body || {};
+    const enrichedOffers = Array.isArray(offers) ? offers.map(o => ({ ...o })) : [];
+
+    // 1. Interroger l'API officielle AliExpress Affiliates en direct si une offre AliExpress n'a pas encore de prix chiffré
+    const aliIdx = enrichedOffers.findIndex(o => String(o.platform || '').toLowerCase().includes('aliexpress'));
+    const aliHasNumPrice = aliIdx >= 0 && (parseFloat(String(enrichedOffers[aliIdx].price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
+
+    let aliLive = null;
+    if (aliIdx >= 0 && !aliHasNumPrice && productName) {
+      try {
+        aliLive = await queryAliExpressLive(productName, aliexpressTrackingId);
+        if (aliLive && aliLive.price) {
+          enrichedOffers[aliIdx].price = aliLive.price;
+          if (aliLive.imageUrl) enrichedOffers[aliIdx].imageUrl = aliLive.imageUrl;
+          if (aliLive.url) enrichedOffers[aliIdx].url = aliLive.url;
+          enrichedOffers[aliIdx].liveApi = true;
+        }
+      } catch (e) {
+        console.warn('AliExpress live query error:', e.message);
+      }
+    }
+
+    const summary = buildJeoahBuyerSummary(productName, enrichedOffers);
+    return res.status(200).json({
+      ok: true,
+      offers: enrichedOffers,
+      aliLiveMatched: Boolean(aliLive?.price),
+      summary
+    });
+  } catch (err) {
+    console.error('compare-prices error:', err.message);
+    return res.status(200).json({ ok: false, error: err.message });
+  }
+};

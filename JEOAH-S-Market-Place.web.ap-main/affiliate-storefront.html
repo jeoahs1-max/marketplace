@@ -672,18 +672,18 @@
                 modal.className = 'fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4';
                 document.body.appendChild(modal);
             }
-            const cardsHtml = offers.map((offer, idx) => `
+            const renderStoreOfferCards = (list) => list.map((offer, idx) => `
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-3">
                             <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide ${getBadgeClass(offer.platform)}">${esc(offer.platform || 'Partenaire')}</span>
-                            ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>'}
+                            ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
                         </div>
                         <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
                             <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
                         </div>
                         <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(prod.name)}</p>
-                        <p class="text-sm font-black text-purple-800 mt-1">${esc(offer.price || prod.price || 'Voir le prix')}</p>
+                        <p class="text-sm font-black text-purple-800 mt-1">${esc(offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›')}</p>
                     </div>
                     <a href="${esc(offer.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
                         Voir sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
@@ -701,9 +701,30 @@
                         </div>
                         <button type="button" onclick="document.getElementById('store-compare-modal').remove()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">${cardsHtml}</div>
+                    <div id="store-compare-jeoah-summary" class="rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 p-4 text-xs text-purple-950 font-semibold leading-relaxed">
+                        <i class="fas fa-robot text-purple-700 mr-1.5"></i> JEOAH compare les prix en direct (API AliExpress &amp; partenaires) pour vous conseiller la meilleure offre...
+                    </div>
+                    <div id="store-compare-offers-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">${renderStoreOfferCards(offers)}</div>
                 </div>
             `;
+
+            fetch('/api/compare-prices', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ productName: prod.name || '', offers })
+            })
+                .then(r => r.json())
+                .then(d => {
+                    const sumEl = document.getElementById('store-compare-jeoah-summary');
+                    const gridEl = document.getElementById('store-compare-offers-grid');
+                    if (d?.ok && Array.isArray(d.offers) && gridEl) {
+                        gridEl.innerHTML = renderStoreOfferCards(d.offers);
+                    }
+                    if (sumEl && d?.summary) {
+                        sumEl.innerHTML = `<i class="fas fa-robot text-purple-700 mr-1.5"></i> ${esc(d.summary)}`;
+                    }
+                })
+                .catch(() => {});
         };
 
         function applyStoreHeaderData() {
