@@ -54,6 +54,21 @@
             document.getElementById('vendor-phone').value = savedStore?.phone || '';
             document.getElementById('vendor-avatar').value = savedStore?.avatarUrl || '';
             document.getElementById('page-description').value = savedStore?.description || '';
+
+            // Pré-remplissage automatique depuis JEOAH IA ([[FILL_ONBOARDING:{...}]])
+            try {
+                const jeoahDraft = JSON.parse(localStorage.getItem('jeoahs_jeoah_onboarding_draft') || 'null');
+                if (jeoahDraft && typeof jeoahDraft === 'object') {
+                    if (jeoahDraft.vendorName) document.getElementById('vendor-name').value = jeoahDraft.vendorName;
+                    if (jeoahDraft.phone) document.getElementById('vendor-phone').value = jeoahDraft.phone;
+                    if (jeoahDraft.description) document.getElementById('page-description').value = jeoahDraft.description;
+                    if (jeoahDraft.plannedProductCount && document.getElementById('vendor-planned-count')) {
+                        document.getElementById('vendor-planned-count').value = jeoahDraft.plannedProductCount;
+                    }
+                    localStorage.removeItem('jeoahs_jeoah_onboarding_draft');
+                    displayMessage('✨ JEOAH IA a pré-rempli votre fiche d’inscription ! Vérifiez les informations puis cliquez sur « Enregistrer ».', 'success');
+                }
+            } catch (_) {}
             document.getElementById('loading-indicator').classList.add('hidden');
             document.getElementById('form-container').classList.remove('hidden');
 

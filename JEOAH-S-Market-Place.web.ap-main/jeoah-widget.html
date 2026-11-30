@@ -741,15 +741,47 @@
           if (imageToSend) {
             try { localStorage.setItem('jeoahs_chat_last_photo', imageToSend); } catch (_) {}
           }
+          let displayReply = String(data.reply || '');
+          let actionBtnHtml = '';
+          let autoNavigateTarget = '';
+
+          // 1. Balise [[FILL_ONBOARDING:{...}]] -> pré-remplit réellement vendor_onboarding.html !
+          const fillMatch = displayReply.match(/\[\[FILL_ONBOARDING:(\{[\s\S]*?\})\]\]/);
+          if (fillMatch) {
+            displayReply = displayReply.replace(fillMatch[0], '').trim();
+            try {
+              const draft = JSON.parse(fillMatch[1]);
+              localStorage.setItem('jeoahs_jeoah_onboarding_draft', JSON.stringify(draft));
+              autoNavigateTarget = '/vendor_onboarding.html?autofill=1';
+              actionBtnHtml += `<div style="margin-top:8px"><a href="/vendor_onboarding.html?autofill=1" style="display:inline-block;padding:8px 13px;border-radius:10px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-size:11px;font-weight:800;text-decoration:none">✅ Ouvrir ma fiche d'inscription pré-remplie par JEOAH</a></div>`;
+            } catch (_) {}
+          }
+
+          // 2. Balise [[OPEN:/path]] -> ouvre directement la boutique ou page demandée !
+          const openMatch = displayReply.match(/\[\[OPEN:(\/[^\]]+)\]\]/);
+          if (openMatch) {
+            displayReply = displayReply.replace(openMatch[0], '').trim();
+            const safePath = openMatch[1].trim();
+            if (safePath.startsWith('/')) {
+              autoNavigateTarget = autoNavigateTarget || safePath;
+              actionBtnHtml += `<div style="margin-top:8px"><a href="${safePath}" style="display:inline-block;padding:8px 13px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:11px;font-weight:800;text-decoration:none">🚀 Ouvrir cette page maintenant</a></div>`;
+            }
+          }
+
           const lastSavedPhoto = localStorage.getItem('jeoahs_chat_last_photo') || '';
           const wantsVendorDraft = (currentRole === 'vendeur' || /fiche|produit|drap|rideau|vendre|boutique|oui|d'accord/i.test(prompt)) && Boolean(lastSavedPhoto);
-          const actionBtnHtml = wantsVendorDraft
-            ? `<div style="margin-top:8px"><a href="/vendor_product_submission.html?autofill=1" style="display:inline-block;padding:7px 12px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:11px;font-weight:800;text-decoration:none">🚀 Ouvrir &amp; Pré-remplir ma fiche produit maintenant</a></div>`
-            : '';
-          appendMessage('JEOAH', data.reply + actionBtnHtml, false);
-          if (shouldSpeak) speak(data.reply, currentLang);
-          memory.push({ role: 'assistant', content: data.reply });
-          reportToInternalAiBus(`Demande ${currentRole}`, `${prompt} -> ${data.reply}`);
+          if (wantsVendorDraft && !actionBtnHtml) {
+            actionBtnHtml = `<div style="margin-top:8px"><a href="/vendor_product_submission.html?autofill=1" style="display:inline-block;padding:7px 12px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:11px;font-weight:800;text-decoration:none">🚀 Ouvrir &amp; Pré-remplir ma fiche produit maintenant</a></div>`;
+          }
+
+          appendMessage('JEOAH', displayReply + actionBtnHtml, false);
+          if (shouldSpeak) speak(displayReply, currentLang);
+          memory.push({ role: 'assistant', content: displayReply });
+          reportToInternalAiBus(`Demande ${currentRole}`, `${prompt} -> ${displayReply}`);
+
+          if (autoNavigateTarget && location.pathname + location.search !== autoNavigateTarget) {
+            setTimeout(() => { window.location.href = autoNavigateTarget; }, 1600);
+          }
         } else {
           if (data.error) appendMessage('JEOAH', 'Le service avancé est momentanément indisponible. Je vous réponds avec mon aide intégrée.', false);
           const smartReply = getSmartFallback(prompt, currentLang);
