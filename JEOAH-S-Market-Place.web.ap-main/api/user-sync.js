@@ -130,7 +130,7 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
-      const { email, storefront, storefrontRole, storefront_vendeur, storefront_affilie, affiliateLinks, affiliateProducts, vendorProducts, deletedProductId } = req.body || {};
+      const { email, storefront, storefrontRole, storefront_vendeur, storefront_affilie, affiliateLinks, affiliateProducts, vendorProducts, deletedProductId, vendorOnboardingDone, plannedProductCount } = req.body || {};
       const emailKey = normalizeEmailKey(email);
       if (!emailKey) return res.status(400).json({ ok: false, error: 'Email requis' });
 
@@ -148,6 +148,8 @@ module.exports = async (req, res) => {
         deletedProductIds: deletedIds.slice(-100),
         updatedAt: new Date().toISOString()
       };
+      if (typeof vendorOnboardingDone === 'boolean') payload.vendorOnboardingDone = vendorOnboardingDone;
+      if (plannedProductCount) payload.plannedProductCount = String(plannedProductCount).slice(0, 40);
 
       const roleNorm = String(storefrontRole || '').toLowerCase();
       if (storefront_vendeur && typeof storefront_vendeur === 'object') {

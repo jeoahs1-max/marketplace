@@ -272,6 +272,78 @@
                 }, { merge: true });
             } catch (_) {}
 
+            // Hydrater immédiatement depuis le cloud (/api/user-sync) pour que Téléphone <-> Laptop et jeoahs.com <-> jeoahsmarketplace.com soient 100% synchronisés dès la connexion
+            if (user.email) {
+                try {
+                    const syncRes = await fetch(`/api/user-sync?email=${encodeURIComponent(user.email)}`, { cache: 'no-store' });
+                    const syncJson = await syncRes.json().catch(() => null);
+                    const cd = syncJson?.ok ? syncJson.data : null;
+                    if (cd) {
+                        if (cd.storefront_vendeur) {
+                            const sv = cd.storefront_vendeur;
+                            try {
+                                localStorage.setItem('jeoahs_custom_storefront_vendeur', JSON.stringify({
+                                    name: sv.storeName || '',
+                                    bio: sv.bio || '',
+                                    aboutDetails: sv.aboutDetails || sv.bio || '',
+                                    category: sv.category || 'Boutique Vendeur',
+                                    location: sv.location || 'Haïti / International',
+                                    hours: sv.hours || 'Lun - Sam : 8h00 - 20h00',
+                                    avatar: sv.profilePictureUrl || '/public/assets/logo.png',
+                                    heroImage: sv.heroImageUrl || '/public/assets/logo.png',
+                                    role: 'vendeur'
+                                }));
+                                localStorage.setItem('jeoahs_vendor_onboarding_done', 'true');
+                            } catch (_) {}
+                            profile.onboardingComplete = true;
+                        }
+                        if (cd.storefront_affilie || cd.storefront) {
+                            const sa = cd.storefront_affilie || cd.storefront;
+                            try {
+                                localStorage.setItem('jeoahs_custom_storefront_affilie', JSON.stringify({
+                                    name: sa.storeName || '',
+                                    bio: sa.bio || '',
+                                    aboutDetails: sa.aboutDetails || sa.bio || '',
+                                    category: sa.category || 'Sélection Affilié',
+                                    location: sa.location || 'Haïti / International',
+                                    hours: sa.hours || 'Lun - Sam : 8h00 - 20h00',
+                                    avatar: sa.profilePictureUrl || '/public/assets/logo.png',
+                                    heroImage: sa.heroImageUrl || '/public/assets/logo.png',
+                                    role: 'affilie'
+                                }));
+                            } catch (_) {}
+                        }
+                        if (Array.isArray(cd.vendorProducts) && cd.vendorProducts.length) {
+                            try {
+                                localStorage.setItem('jeoahs_vendor_products', JSON.stringify(cd.vendorProducts));
+                                localStorage.setItem('jeoahs_vendor_onboarding_done', 'true');
+                            } catch (_) {}
+                            profile.onboardingComplete = true;
+                        }
+                        if (Array.isArray(cd.affiliateProducts) && cd.affiliateProducts.length) {
+                            try {
+                                localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(cd.affiliateProducts));
+                                localStorage.setItem('jeoahs_affiliate_onboarding_complete', 'true');
+                            } catch (_) {}
+                            profile.onboardingComplete = true;
+                        }
+                        if (Array.isArray(cd.affiliateLinks) && cd.affiliateLinks.length) {
+                            try {
+                                localStorage.setItem('jeoahs_affiliate_links', JSON.stringify(cd.affiliateLinks));
+                                localStorage.setItem('jeoahs_affiliate_onboarding_complete', 'true');
+                            } catch (_) {}
+                        }
+                        if (cd.vendorOnboardingDone) {
+                            try { localStorage.setItem('jeoahs_vendor_onboarding_done', 'true'); } catch (_) {}
+                            profile.onboardingComplete = true;
+                        }
+                        if (cd.plannedProductCount) {
+                            try { localStorage.setItem('jeoahs_vendor_planned_count', String(cd.plannedProductCount)); } catch (_) {}
+                        }
+                    }
+                } catch (_) {}
+            }
+
             const subs = syncRoleSubscriptionsToLocal(profile, isTester);
             const identity = await saveAccountIdentity(user, profile);
             const authUserObj = {

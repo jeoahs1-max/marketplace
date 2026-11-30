@@ -138,6 +138,7 @@
                 return;
             }
             const authUser = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null');
+            const plannedProductCount = document.getElementById('vendor-planned-count')?.value || '5-15';
             localStorage.setItem('jeoahs_vendor_store', JSON.stringify({
                 vendorName,
                 phone,
@@ -145,10 +146,45 @@
                 email: authUser?.email || '',
                 socialLinks,
                 description,
+                plannedProductCount,
                 shippingByVendor: true,
                 paymentViaJeoahs: true
             }));
-            displayMessage('Étape 1 enregistrée ! Passage à l’étape 2 (Réseaux sociaux boutique)...', 'success');
+            localStorage.setItem('jeoahs_vendor_onboarding_done', 'true');
+            localStorage.setItem('jeoahs_vendor_planned_count', plannedProductCount);
+            localStorage.setItem('jeoahs_custom_storefront_vendeur', JSON.stringify({
+                name: vendorName,
+                bio: description,
+                aboutDetails: description,
+                avatar: avatarUrl || '/public/assets/logo.png',
+                heroImage: '/public/assets/logo.png',
+                role: 'vendeur',
+                category: 'Boutique Vendeur',
+                location: 'Haïti / International',
+                hours: 'Lun - Sam : 8h00 - 20h00'
+            }));
+            if (authUser?.email) {
+                try {
+                    await fetch('/api/user-sync', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            email: authUser.email,
+                            vendorOnboardingDone: true,
+                            plannedProductCount,
+                            storefrontRole: 'vendeur',
+                            storefront: {
+                                storeName: vendorName,
+                                bio: description,
+                                aboutDetails: description,
+                                profilePictureUrl: avatarUrl || '/public/assets/logo.png',
+                                role: 'vendeur'
+                            }
+                        })
+                    });
+                } catch (_) {}
+            }
+            displayMessage('Fiche vendeur enregistrée et synchronisée ! Passage à l’étape 2...', 'success');
             setTimeout(() => { window.location.href = 'vendor-step-social.html'; }, 500);
         }
 
@@ -194,11 +230,21 @@
                                 class="block w-full px-4 py-3 border border-gray-300 rounded-xl">
                         </div>
                         <div>
-                            <label for="vendor-phone" class="block text-sm font-semibold text-gray-800 mb-2">Téléphone
-                                public (*)</label>
+                            <label for="vendor-phone" class="block text-sm font-semibold text-gray-800 mb-2">Téléphone privé (*) <span class="text-xs font-normal text-emerald-700">(Confidentiel — jamais affiché sur votre vitrine)</span></label>
                             <input type="tel" id="vendor-phone" required placeholder="+509 ..."
                                 class="block w-full px-4 py-3 border border-gray-300 rounded-xl">
                         </div>
+                    </div>
+                    <div class="mt-4">
+                        <label for="vendor-planned-count" class="block text-sm font-semibold text-gray-800 mb-2">Combien de produits prévoyez-vous de vendre ? <span class="text-xs font-normal text-purple-700">(Planification interne JEOAH IA)</span></label>
+                        <select id="vendor-planned-count" class="block w-full px-4 py-3 border border-gray-300 rounded-xl bg-white font-semibold text-gray-800">
+                            <option value="1">1 produit vedette (Focus Produit Star)</option>
+                            <option value="2-4">2 à 4 produits (Mini-collection)</option>
+                            <option value="5-15" selected>5 à 15 produits (Boutique standard)</option>
+                            <option value="16-50">16 à 50 produits (Catalogue développé)</option>
+                            <option value="50+">Plus de 50 produits (Grande boutique)</option>
+                        </select>
+                        <p class="text-[11px] text-gray-500 mt-1">Ce chiffre est uniquement utilisé en interne par JEOAH pour adapter automatiquement le planning et le format de vos vidéos publicitaires.</p>
                     </div>
                     <div class="mt-4">
                         <label for="vendor-email" class="block text-sm font-semibold text-gray-800 mb-2">E-mail de
