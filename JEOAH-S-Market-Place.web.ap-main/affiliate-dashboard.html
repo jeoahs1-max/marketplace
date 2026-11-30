@@ -1017,15 +1017,15 @@
 
                 </section>
 
-                <!-- Espace Vidéo & Pub JEOAH Studio (Accord Utilisateur) -->
+                <!-- Espace Vidéo & Pub JEOAH Studio (Quota Forfait & Accord Utilisateur) -->
                 <section id="affiliate-jeoah-studio" class="bg-white rounded-2xl shadow-lg border-2 border-purple-200 p-6 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
                             <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-100 px-3 py-0.5 rounded-full"><i class="fas fa-film mr-1"></i> Espace Vidéo &amp; Pub JEOAH</span>
                             <h3 class="text-xl font-extrabold text-slate-900 mt-1">Validation de vos publicités Texte &amp; Vidéo</h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Cadence automatique : <strong>3 produits publiés = 1 Pub Texte</strong> · <strong>5 produits publiés = 1 Pub Vidéo</strong> (soumise ici pour votre accord avant diffusion).</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Planification gérée strictement selon <strong>le quota de votre forfait</strong> (jamais de dépassement). Vous pouvez demander à JEOAH de modifier le texte ou la vidéo autant de fois que souhaité avant de donner votre accord.</p>
                         </div>
-                        <span id="aff-studio-counter" class="rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2 text-xs font-extrabold text-indigo-800">0 produit publié</span>
+                        <span id="aff-studio-counter" class="rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2 text-xs font-extrabold text-indigo-800">Quota forfait</span>
                     </div>
                     <div id="aff-studio-body" class="space-y-4"></div>
                 </section>
@@ -1087,59 +1087,98 @@
     </div>
 
     <script>
+        function getAffiliateStudioQuota() {
+            const acc = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null') || {};
+            const sub = JSON.parse(localStorage.getItem('jeoahs_affiliate_subscription') || 'null') || {};
+            const plan = String(sub.plan || acc.selectedPlan || 'free').toLowerCase();
+            if (plan.includes('annual') || plan.includes('annuel') || plan.includes('founder') || plan.includes('tester') || acc.testAccount) {
+                return { label: 'Forfait Annuel / Testeur', maxText: 30, maxVideo: 15 };
+            }
+            if (plan.includes('premium')) return { label: 'Forfait Premium', maxText: 20, maxVideo: 10 };
+            if (plan.includes('pro')) return { label: 'Forfait Pro', maxText: 10, maxVideo: 5 };
+            if (plan.includes('starter')) return { label: 'Forfait Starter', maxText: 4, maxVideo: 2 };
+            return { label: 'Plan Free', maxText: 0, maxVideo: 0 };
+        }
+
         window.renderAffiliateJeoahStudio = function () {
             const body = document.getElementById('aff-studio-body');
             const counterEl = document.getElementById('aff-studio-counter');
             if (!body) return;
             const prods = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
             const count = prods.length;
-            if (counterEl) counterEl.textContent = `${count} produit${count > 1 ? 's' : ''} publié${count > 1 ? 's' : ''}`;
+            const quota = getAffiliateStudioQuota();
+            const usedText = Number(localStorage.getItem('jeoahs_aff_quota_text_used') || 0);
+            const usedVideo = Number(localStorage.getItem('jeoahs_aff_quota_video_used') || 0);
+            if (counterEl) {
+                counterEl.textContent = `${quota.label} · Textes ${usedText}/${quota.maxText} · Vidéos ${usedVideo}/${quota.maxVideo}`;
+            }
 
-            const textReady = count >= 3;
-            const videoReady = count >= 5;
+            const hasProducts = count >= 1;
+            const textAllowed = hasProducts && quota.maxText > 0;
+            const videoAllowed = hasProducts && quota.maxVideo > 0;
             const sample = prods[0] || { name: 'votre produit vedette', price: '', imageUrl: '/public/assets/logo.png' };
-            const approvedList = JSON.parse(localStorage.getItem('jeoahs_affiliate_studio_approved') || '[]');
-            const videoApproved = approvedList.includes('video-' + count);
-            const textApproved = approvedList.includes('text-' + count);
+
+            const savedTextDraft = localStorage.getItem('jeoahs_aff_text_draft') ||
+                `🔥 Sélection Tendance JEOAH'S ! Découvrez ${sample.name}${sample.price ? ` (${sample.price})` : ''} et comparez nos meilleures offres partenaires directement sur ma vitrine JEOAH'S ! 👉 Commandez en un clic.`;
+            const savedVideoDraft = JSON.parse(localStorage.getItem('jeoahs_aff_video_draft') || 'null') || {
+                script: `Vous cherchez ${sample.name} au meilleur prix ? Comparez Amazon, Shein et AliExpress en un clic sur ma vitrine JEOAH'S !`,
+                videoUrl: ''
+            };
 
             body.innerHTML = `
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- Carte Pub Texte (dès 3 produits) -->
-                    <div class="rounded-xl border ${textReady ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200 bg-slate-50'} p-4 space-y-3">
-                        <div class="flex items-center justify-between">
+                    <!-- Carte Pub Texte (Quota Forfait + Changer / Refaire à volonté avant accord) -->
+                    <div class="rounded-xl border ${textAllowed ? 'border-indigo-300 bg-indigo-50/40' : 'border-slate-200 bg-slate-50'} p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-extrabold text-indigo-900"><i class="fas fa-bullhorn mr-1.5 text-indigo-600"></i> Publicité Texte JEOAH</span>
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${textReady ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${textReady ? 'Prête pour accord' : `${count}/3 produits`}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${textAllowed ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">Quota : ${usedText} / ${quota.maxText}</span>
                         </div>
-                        ${textReady ? `
-                            <div class="bg-white rounded-lg p-3 border border-indigo-100 text-xs text-slate-700 leading-relaxed">
-                                🔥 <strong>Sélection Tendance JEOAH'S !</strong> Découvrez <strong>${sample.name}</strong> ${sample.price ? `(${sample.price})` : ''} et comparez nos meilleures offres partenaires directement sur ma vitrine JEOAH'S ! 👉 Commandez en un clic.
+                        ${textAllowed ? `
+                            <div id="aff-text-draft-box" class="bg-white rounded-lg p-3 border border-indigo-100 text-xs text-slate-700 leading-relaxed whitespace-pre-line">${savedTextDraft}</div>
+                            <div class="flex gap-1.5">
+                                <input id="aff-text-feedback" type="text" placeholder="Dire à JEOAH quoi changer (ex: plus court, en créole, plus luxe)..." class="flex-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[11px]">
+                                <button type="button" id="aff-regen-text-btn" onclick="regenerateAffiliateAdText()" class="shrink-0 px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-300 text-[11px] font-extrabold transition">
+                                    <i class="fas fa-rotate mr-1"></i> Changer le texte
+                                </button>
                             </div>
                             <div class="flex flex-wrap items-center gap-2 text-[11px]">
                                 <label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked class="accent-indigo-600"> Facebook</label>
                                 <label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked class="accent-indigo-600"> Instagram</label>
                                 <label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked class="accent-indigo-600"> WhatsApp</label>
+                                <label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" class="accent-indigo-600"> LinkedIn</label>
                             </div>
-                            <button type="button" onclick="approveAffiliateStudioAd('text-${count}', 'Publicité Texte')" class="w-full py-2.5 rounded-xl ${textApproved ? 'bg-emerald-600' : 'bg-indigo-600 hover:bg-indigo-700'} text-white font-extrabold text-xs transition cursor-pointer">
-                                ${textApproved ? '✅ Accord donné — Pub Texte validée' : '✅ Donner mon accord & publier'}
+                            <button type="button" onclick="approveAffiliateStudioQuota('text')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs transition cursor-pointer">
+                                ✅ Donner mon accord &amp; valider cette Pub Texte (${usedText}/${quota.maxText})
                             </button>
                         ` : `
-                            <p class="text-xs text-slate-500">Ajoutez encore <strong>${Math.max(0, 3 - count)} produit(s)</strong> pour que JEOAH génère automatiquement votre 1ère publicité texte ici pour votre validation.</p>
+                            <p class="text-xs text-slate-500">${!hasProducts ? 'Publiez au moins 1 produit pour que JEOAH prépare votre première publicité texte.' : 'Activez un forfait payant (Starter, Pro, Premium ou Annuel) pour débloquer votre quota de publicités texte JEOAH.'}</p>
                         `}
                     </div>
 
-                    <!-- Carte Pub Vidéo (dès 5 produits) -->
-                    <div class="rounded-xl border ${videoReady ? 'border-purple-300 bg-purple-50/40' : 'border-slate-200 bg-slate-50'} p-4 space-y-3">
-                        <div class="flex items-center justify-between">
+                    <!-- Carte Pub Vidéo (Quota Forfait + Kling AI MP4 + Changer / Refaire avant accord) -->
+                    <div class="rounded-xl border ${videoAllowed ? 'border-purple-300 bg-purple-50/40' : 'border-slate-200 bg-slate-50'} p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-extrabold text-purple-900"><i class="fas fa-video mr-1.5 text-purple-600"></i> Publicité Vidéo JEOAH</span>
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${videoReady ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${videoReady ? 'Prête pour accord' : `${count}/5 produits`}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${videoAllowed ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">Quota : ${usedVideo} / ${quota.maxVideo}</span>
                         </div>
-                        ${videoReady ? `
-                            <div class="relative rounded-xl overflow-hidden bg-slate-900 text-white p-3 flex items-center gap-3">
-                                <img src="${sample.imageUrl || '/public/assets/logo.png'}" alt="Aperçu vidéo" class="w-16 h-16 rounded-lg object-cover bg-white shrink-0" onerror="this.src='/public/assets/logo.png'">
-                                <div class="text-[11px] space-y-1">
-                                    <p class="font-extrabold text-purple-300">🎬 Script Vidéo 15s (Reels / TikTok / Shorts)</p>
-                                    <p class="text-slate-200 line-clamp-2">« Vous cherchez ${sample.name} au meilleur prix ? Comparez Amazon, Shein &amp; AliExpress en un clic sur ma vitrine JEOAH'S ! »</p>
+                        ${videoAllowed ? `
+                            ${savedVideoDraft.videoUrl ? `
+                                <video src="${savedVideoDraft.videoUrl}" controls class="w-full max-h-52 rounded-xl bg-black"></video>
+                            ` : `
+                                <div class="relative rounded-xl overflow-hidden bg-slate-900 text-white p-3 flex items-center gap-3">
+                                    <img src="${sample.imageUrl || '/public/assets/logo.png'}" alt="Aperçu vidéo" class="w-16 h-16 rounded-lg object-cover bg-white shrink-0" onerror="this.src='/public/assets/logo.png'">
+                                    <div class="text-[11px] space-y-1">
+                                        <p class="font-extrabold text-purple-300">🎬 Script Vidéo Pub (${count === 1 ? 'Focus 1 Produit' : count <= 4 ? 'Mini-Collection ' + count + ' Produits' : 'Sélection 5 Produits'})</p>
+                                        <p id="aff-video-script-box" class="text-slate-200">${savedVideoDraft.script}</p>
+                                    </div>
                                 </div>
+                            `}
+                            <p id="aff-video-status" class="hidden text-[11px] font-bold text-purple-800 bg-purple-100/70 rounded-lg px-2.5 py-1.5"></p>
+                            <div class="flex flex-wrap gap-1.5">
+                                <input id="aff-video-feedback" type="text" placeholder="Style souhaité (ex: Luxe, Promo, Dynamique)..." class="flex-1 rounded-lg border border-purple-200 bg-white px-2.5 py-1.5 text-[11px]">
+                                <button type="button" onclick="regenerateAffiliateAdVideo()" class="shrink-0 px-3 py-1.5 rounded-lg bg-white hover:bg-purple-100 text-purple-800 border border-purple-300 text-[11px] font-extrabold transition">
+                                    <i class="fas fa-rotate mr-1"></i> Changer / Générer Vidéo IA
+                                </button>
                             </div>
                             <div class="flex flex-wrap items-center gap-2 text-[11px]">
                                 <label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked class="accent-purple-600"> TikTok</label>
@@ -1147,26 +1186,96 @@
                                 <label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked class="accent-purple-600"> YouTube Shorts</label>
                                 <label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked class="accent-purple-600"> Facebook</label>
                             </div>
-                            <button type="button" onclick="approveAffiliateStudioAd('video-${count}', 'Publicité Vidéo')" class="w-full py-2.5 rounded-xl ${videoApproved ? 'bg-emerald-600' : 'bg-purple-700 hover:bg-purple-800'} text-white font-extrabold text-xs transition cursor-pointer">
-                                ${videoApproved ? '✅ Accord donné — Pub Vidéo validée' : '✅ Donner mon accord & diffuser la vidéo'}
+                            <button type="button" onclick="approveAffiliateStudioQuota('video')" class="w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs transition cursor-pointer">
+                                ✅ Donner mon accord &amp; valider cette Pub Vidéo (${usedVideo}/${quota.maxVideo})
                             </button>
                         ` : `
-                            <p class="text-xs text-slate-500">Ajoutez encore <strong>${Math.max(0, 5 - count)} produit(s)</strong> pour que JEOAH prépare automatiquement votre 1ère publicité vidéo ici et vous demande votre accord.</p>
+                            <p class="text-xs text-slate-500">${!hasProducts ? 'Publiez au moins 1 produit pour que JEOAH prépare votre première publicité vidéo.' : 'Activez un forfait payant pour débloquer votre quota de publicités vidéo JEOAH.'}</p>
                         `}
                     </div>
                 </div>
             `;
         };
 
-        window.approveAffiliateStudioAd = function (adKey, label) {
-            const approvedList = JSON.parse(localStorage.getItem('jeoahs_affiliate_studio_approved') || '[]');
-            if (!approvedList.includes(adKey)) {
-                approvedList.push(adKey);
-                localStorage.setItem('jeoahs_affiliate_studio_approved', JSON.stringify(approvedList));
+        window.regenerateAffiliateAdText = async function () {
+            const box = document.getElementById('aff-text-draft-box');
+            const feedback = (document.getElementById('aff-text-feedback')?.value || '').trim();
+            const prods = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
+            const names = prods.slice(0, 3).map(p => `${p.name}${p.price ? ' (' + p.price + ')' : ''}`).join(', ');
+            if (box) box.textContent = '✨ JEOAH rédige une nouvelle proposition de texte publicitaire...';
+            try {
+                const res = await fetch('/api/jeoah', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: `Rédige un NOUVEAU texte publicitaire court et vendeur (sans astérisques ni markdown) pour les produits suivants de ma vitrine affiliée JEOAH'S : ${names}. Consigne utilisateur : ${feedback || 'propose un angle différent, plus accrocheur et persuasif'}.`,
+                        role: 'affilie',
+                        language: 'auto'
+                    })
+                });
+                const d = await res.json().catch(() => null);
+                const nextText = (d?.reply || '').replace(/\*\*+/g, '').trim() || `✨ Ne manquez pas ${names} ! Comparez les meilleurs prix partenaires sur ma vitrine JEOAH'S et commandez en un clic.`;
+                localStorage.setItem('jeoahs_aff_text_draft', nextText);
+                if (box) box.textContent = nextText;
+            } catch (_) {
+                if (box) box.textContent = `✨ Offre à saisir : ${names} ! Découvrez la sélection complète sur ma vitrine JEOAH'S.`;
             }
+        };
+
+        window.regenerateAffiliateAdVideo = async function () {
+            const statusEl = document.getElementById('aff-video-status');
+            const feedback = (document.getElementById('aff-video-feedback')?.value || '').toLowerCase();
+            const prods = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
+            const sample = prods.find(p => p.imageUrl && !String(p.imageUrl).includes('/public/assets/logo.png')) || prods[0];
+            if (!sample) return;
+            const style = feedback.includes('promo') || feedback.includes('dynam') ? 'promo' : (feedback.includes('moderne') ? 'moderne' : 'luxe');
+            if (statusEl) {
+                statusEl.textContent = `🎬 JEOAH génère une nouvelle vidéo pub IA (${style}, 45–90s)...`;
+                statusEl.classList.remove('hidden');
+            }
+            try {
+                const startRes = await fetch('/api/jeoah-video-ad', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ imageUrl: sample.imageUrl, productName: sample.name, slogan: sample.hook || '', style, aspectRatio: '9:16' })
+                });
+                const startJson = await startRes.json().catch(() => null);
+                if (!startJson?.ok || !startJson.requestId) {
+                    if (statusEl) statusEl.textContent = startJson?.error || 'Impossible de générer une nouvelle vidéo pub IA.';
+                    return;
+                }
+                for (let i = 0; i < 30; i++) {
+                    await new Promise(r => setTimeout(r, 4000));
+                    const pollRes = await fetch(`/api/jeoah-video-ad?requestId=${encodeURIComponent(startJson.requestId)}`, { cache: 'no-store' });
+                    const pollJson = await pollRes.json().catch(() => null);
+                    if (pollJson?.status === 'COMPLETED' && pollJson.videoUrl) {
+                        localStorage.setItem('jeoahs_aff_video_draft', JSON.stringify({ script: sample.name, videoUrl: pollJson.videoUrl }));
+                        window.renderAffiliateJeoahStudio();
+                        return;
+                    }
+                    if (pollJson?.status === 'FAILED') {
+                        if (statusEl) statusEl.textContent = 'La génération a échoué. Réessayez avec une autre photo.';
+                        return;
+                    }
+                }
+            } catch (_) {
+                if (statusEl) statusEl.textContent = 'Erreur réseau lors de la régénération vidéo.';
+            }
+        };
+
+        window.approveAffiliateStudioQuota = function (kind) {
+            const quota = getAffiliateStudioQuota();
+            const key = kind === 'video' ? 'jeoahs_aff_quota_video_used' : 'jeoahs_aff_quota_text_used';
+            const max = kind === 'video' ? quota.maxVideo : quota.maxText;
+            const used = Number(localStorage.getItem(key) || 0);
+            if (used >= max) {
+                showCustomModal('Quota atteint', `Vous avez utilisé vos ${max} publicités ${kind === 'video' ? 'vidéo' : 'texte'} prévues dans votre ${quota.label}.`);
+                return;
+            }
+            localStorage.setItem(key, String(used + 1));
             window.renderAffiliateJeoahStudio();
             if (typeof window.showCustomModal === 'function') {
-                window.showCustomModal('Accord enregistré !', `JEOAH a bien reçu votre accord pour votre ${label}. Elle est prête pour diffusion sur vos réseaux configurés.`);
+                window.showCustomModal('Accord enregistré !', `JEOAH a enregistré votre validation (${used + 1}/${max} de votre ${quota.label}). Votre publicité est programmée intelligemment sans jamais dépasser votre forfait.`);
             }
         };
 
