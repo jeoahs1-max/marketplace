@@ -395,34 +395,63 @@
       return new Intl.NumberFormat(code === 'HTG' ? 'fr-HT' : 'fr-FR', { style: 'currency', currency: code, maximumFractionDigits: code === 'HTG' ? 0 : 2 }).format(raw * rates[code]);
     }
 
+    let cloudStores = [];
+
+    function formatCardPrice(p) {
+      const raw = Number(String(p?.price || p?.priceUsd || '0').replace(/[^0-9.]/g, '')) || 0;
+      if (raw <= 0) return 'Voir le prix ›';
+      return formatPriceVal(raw);
+    }
+
     function renderStores() {
       const container = document.getElementById('stores');
       const realStores = [];
+      const seenNames = new Set();
+      const pushStore = (s) => {
+        const key = `${String(s.name || '').trim().toLowerCase()}::${s.role || ''}`;
+        if (!s.name || seenNames.has(key)) return;
+        seenNames.add(key);
+        realStores.push(s);
+      };
+      cloudStores.forEach(cs => {
+        pushStore({
+          name: cs.name,
+          role: cs.role || '',
+          category: cs.category || (cs.role === 'vendeur' ? 'Boutique Vendeur' : 'Sélection Affilié'),
+          rating: '0.0',
+          reviews: 0,
+          avatar: cs.avatar || '',
+          initials: String(cs.name || 'JS').slice(0, 2).toUpperCase(),
+          href: `/affiliate-storefront.html${cs.role ? '?role=' + encodeURIComponent(cs.role) : ''}`
+        });
+      });
       try {
         const vendorProfile = JSON.parse(localStorage.getItem('jeoahs_vendor_profile') || 'null');
         if (vendorProfile && vendorProfile.storeName) {
-          realStores.push({
+          pushStore({
             name: vendorProfile.storeName,
-            category: vendorProfile.category || 'Boutique Partenaire',
-            rating: '5.0',
+            role: 'vendeur',
+            category: vendorProfile.category || 'Boutique Vendeur',
+            rating: '0.0',
             reviews: 0,
-            avatar: vendorProfile.profilePictureUrl || '',
+            avatar: vendorProfile.logoUrl || vendorProfile.profilePictureUrl || '',
             initials: vendorProfile.storeName.slice(0, 2).toUpperCase(),
-            href: '/affiliate-storefront.html'
+            href: '/affiliate-storefront.html?role=vendeur'
           });
         }
       } catch (_) {}
       try {
         const vendorStore = JSON.parse(localStorage.getItem('jeoahs_vendor_store') || 'null');
-        if (vendorStore && vendorStore.vendorName && !realStores.some(s => s.name === vendorStore.vendorName)) {
-          realStores.push({
+        if (vendorStore && vendorStore.vendorName) {
+          pushStore({
             name: vendorStore.vendorName,
+            role: 'vendeur',
             category: 'Boutique Vendeur',
-            rating: '5.0',
+            rating: '0.0',
             reviews: 0,
             avatar: vendorStore.avatarUrl || '',
             initials: vendorStore.vendorName.slice(0, 2).toUpperCase(),
-            href: '/affiliate-storefront.html'
+            href: '/affiliate-storefront.html?role=vendeur'
           });
         }
       } catch (_) {}
@@ -526,7 +555,7 @@
                 <h3 class="font-bold text-xs text-slate-900 line-clamp-1 hover:text-purple-700">${esc(p.name || p.title)}</h3>
                 ${p.slogan ? `<p class="text-[10px] text-purple-700 font-semibold line-clamp-1 mt-0.5">${esc(p.slogan)}</p>` : ''}
                 <div class="flex items-baseline gap-1.5 mt-1">
-                  <strong class="text-sm font-black text-slate-900">${formatPriceVal(p.price || p.priceUsd || 0)}</strong>
+                  <strong class="text-sm font-black text-slate-900">${formatCardPrice(p)}</strong>
                   ${p.oldPrice ? `<span class="text-[10px] text-slate-400 line-through">${formatPriceVal(p.oldPrice)}</span>` : ''}
                 </div>
                 <p class="text-[11px] font-bold text-amber-500 mt-1">
@@ -831,10 +860,13 @@
       } catch (_) {}
       // Chargement serveur public universel (identique sur jeoahs.com ET jeoahsmarketplace.com)
       try {
-        const centralRes = await fetch('/api/user-sync?scope=central');
+        const centralRes = await fetch('/api/user-sync?scope=central', { cache: 'no-store' });
         const centralJson = await centralRes.json().catch(() => null);
-        if (centralJson?.ok && Array.isArray(centralJson.products)) {
-          centralJson.products.filter(hasActivePlan).forEach(p => byId.set(String(p.id), p));
+        if (centralJson?.ok) {
+          if (Array.isArray(centralJson.stores)) cloudStores = centralJson.stores;
+          if (Array.isArray(centralJson.products)) {
+            centralJson.products.filter(hasActivePlan).forEach(p => byId.set(String(p.id), p));
+          }
         }
       } catch (_) {}
       try {
@@ -854,7 +886,10 @@
           byName.set(key, p);
         }
       });
-      products = Array.from(byName.values());
+      products = Array.from(byName.values()).sort((a, b) =>
+        String(b.createdAt || '').localeCompare(String(a.createdAt || '')) ||
+        String(a.name || '').localeCompare(String(b.name || ''))
+      );
       renderStores();
       renderProducts();
     }
