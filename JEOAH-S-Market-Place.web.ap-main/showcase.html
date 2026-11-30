@@ -425,36 +425,23 @@
           href: `/affiliate-storefront.html${cs.role ? '?role=' + encodeURIComponent(cs.role) : ''}`
         });
       });
-      try {
-        const vendorProfile = JSON.parse(localStorage.getItem('jeoahs_vendor_profile') || 'null');
-        if (vendorProfile && vendorProfile.storeName) {
-          pushStore({
-            name: vendorProfile.storeName,
-            role: 'vendeur',
-            category: vendorProfile.category || 'Boutique Vendeur',
-            rating: '0.0',
-            reviews: 0,
-            avatar: vendorProfile.logoUrl || vendorProfile.profilePictureUrl || '',
-            initials: vendorProfile.storeName.slice(0, 2).toUpperCase(),
-            href: '/affiliate-storefront.html?role=vendeur'
-          });
-        }
-      } catch (_) {}
-      try {
-        const vendorStore = JSON.parse(localStorage.getItem('jeoahs_vendor_store') || 'null');
-        if (vendorStore && vendorStore.vendorName) {
-          pushStore({
-            name: vendorStore.vendorName,
-            role: 'vendeur',
-            category: 'Boutique Vendeur',
-            rating: '0.0',
-            reviews: 0,
-            avatar: vendorStore.avatarUrl || '',
-            initials: vendorStore.vendorName.slice(0, 2).toUpperCase(),
-            href: '/affiliate-storefront.html?role=vendeur'
-          });
-        }
-      } catch (_) {}
+      if (!realStores.length) {
+        try {
+          const vendorProfile = JSON.parse(localStorage.getItem('jeoahs_vendor_profile') || 'null');
+          if (vendorProfile && vendorProfile.storeName) {
+            pushStore({
+              name: vendorProfile.storeName,
+              role: 'vendeur',
+              category: vendorProfile.category || 'Boutique Vendeur',
+              rating: '0.0',
+              reviews: 0,
+              avatar: vendorProfile.logoUrl || vendorProfile.profilePictureUrl || '',
+              initials: vendorProfile.storeName.slice(0, 2).toUpperCase(),
+              href: '/affiliate-storefront.html?role=vendeur'
+            });
+          }
+        } catch (_) {}
+      }
 
       const storeStat = document.getElementById('showcase-stat-stores');
       if (storeStat) storeStat.textContent = realStores.length > 0 ? `${realStores.length}` : 'Partenaires';
