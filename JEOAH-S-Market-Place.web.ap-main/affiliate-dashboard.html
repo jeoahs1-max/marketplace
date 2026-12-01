@@ -1310,8 +1310,19 @@
             }
         };
 
-        document.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => window.renderAffiliateJeoahStudio(), 300);
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const acc = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null') || {};
+                const localProds = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
+                if (acc.email && (!Array.isArray(localProds) || !localProds.length)) {
+                    const r = await fetch(`/api/user-sync?email=${encodeURIComponent(acc.email)}`, { cache: 'no-store' });
+                    const j = await r.json().catch(() => null);
+                    if (j?.ok && Array.isArray(j.data?.affiliateProducts) && j.data.affiliateProducts.length) {
+                        localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(j.data.affiliateProducts));
+                    }
+                }
+            } catch (_) {}
+            setTimeout(() => window.renderAffiliateJeoahStudio(), 200);
         });
     </script>
 </body>
