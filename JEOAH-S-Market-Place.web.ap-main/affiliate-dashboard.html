@@ -1263,7 +1263,7 @@
             }
         };
 
-        window.approveAffiliateStudioQuota = function (kind) {
+        window.approveAffiliateStudioQuota = async function (kind) {
             const quota = getAffiliateStudioQuota();
             const key = kind === 'video' ? 'jeoahs_aff_quota_video_used' : 'jeoahs_aff_quota_text_used';
             const max = kind === 'video' ? quota.maxVideo : quota.maxText;
@@ -1272,10 +1272,41 @@
                 showCustomModal('Quota atteint', `Vous avez utilisé vos ${max} publicités ${kind === 'video' ? 'vidéo' : 'texte'} prévues dans votre ${quota.label}.`);
                 return;
             }
+            const acc = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null') || {};
+            const prods = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
+            const sample = prods[0] || {};
+            const caption = kind === 'video'
+                ? (JSON.parse(localStorage.getItem('jeoahs_aff_video_draft') || 'null')?.script || sample.name || 'Nouveauté JEOAH\'S')
+                : (document.getElementById('aff-text-draft-box')?.textContent?.trim() || localStorage.getItem('jeoahs_aff_text_draft') || '');
+            const videoUrl = kind === 'video' ? (JSON.parse(localStorage.getItem('jeoahs_aff_video_draft') || 'null')?.videoUrl || '') : '';
+            const platforms = kind === 'video' ? ['TikTok', 'Instagram Reels', 'YouTube Shorts', 'Facebook'] : ['Facebook', 'Instagram', 'WhatsApp'];
+
+            let dispatchMsg = `JEOAH a enregistré votre validation (${used + 1}/${max} de votre ${quota.label}).`;
+            try {
+                const res = await fetch('/api/social-publish', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: kind,
+                        caption,
+                        imageUrl: sample.imageUrl || '',
+                        videoUrl,
+                        productUrl: `${window.location.origin}/affiliate-storefront.html?role=affilie`,
+                        platforms,
+                        storeName: acc.storeName || acc.email?.split('@')[0] || "Vitrine Affilié JEOAH'S",
+                        userEmail: acc.email || '',
+                        role: 'affilie'
+                    })
+                });
+                const d = await res.json().catch(() => null);
+                if (d?.message) dispatchMsg = d.message;
+                else if (d?.error) dispatchMsg = d.error;
+            } catch (_) {}
+
             localStorage.setItem(key, String(used + 1));
             window.renderAffiliateJeoahStudio();
             if (typeof window.showCustomModal === 'function') {
-                window.showCustomModal('Accord enregistré !', `JEOAH a enregistré votre validation (${used + 1}/${max} de votre ${quota.label}). Votre publicité est programmée intelligemment sans jamais dépasser votre forfait.`);
+                window.showCustomModal('Publication JEOAH', dispatchMsg);
             }
         };
 

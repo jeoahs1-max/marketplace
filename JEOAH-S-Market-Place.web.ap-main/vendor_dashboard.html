@@ -731,15 +731,40 @@
                             }
                         };
 
-                        window.approveJeoahManagedAdVideo = function () {
+                        window.approveJeoahManagedAdVideo = async function () {
                             const saved = JSON.parse(localStorage.getItem('jeoahs_vendor_pending_ad_video') || 'null');
                             if (!saved) return;
+                            const statusEl = document.getElementById('jeoah-vendor-ad-status');
+                            if (statusEl) {
+                                statusEl.textContent = '🚀 Envoi automatique vers vos réseaux sociaux via Make.com...';
+                                statusEl.classList.remove('hidden');
+                            }
+                            let msg = '✅ Vidéo pub approuvée !';
+                            try {
+                                const acc = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null') || {};
+                                const res = await fetch('/api/social-publish', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        type: 'video',
+                                        caption: `Découvrez ${saved.productName || 'notre nouveauté'} sur JEOAH'S Market Place ! Commandez en toute sécurité : ${window.location.origin}/affiliate-storefront.html?role=vendeur`,
+                                        videoUrl: saved.videoUrl || '',
+                                        productUrl: `${window.location.origin}/affiliate-storefront.html?role=vendeur`,
+                                        platforms: ['TikTok', 'Instagram Reels', 'Facebook', 'YouTube Shorts'],
+                                        storeName: acc.storeName || "Boutique Vendeur JEOAH'S",
+                                        userEmail: acc.email || '',
+                                        role: 'vendeur'
+                                    })
+                                });
+                                const d = await res.json().catch(() => null);
+                                if (d?.message) msg = d.message;
+                                else if (d?.error) msg = d.error;
+                            } catch (_) {}
                             saved.approved = true;
                             saved.approvedAt = new Date().toISOString();
                             localStorage.setItem('jeoahs_vendor_pending_ad_video', JSON.stringify(saved));
-                            const statusEl = document.getElementById('jeoah-vendor-ad-status');
                             if (statusEl) {
-                                statusEl.textContent = '✅ Vidéo pub approuvée ! JEOAH a programmé sa diffusion selon le calendrier intelligent de votre forfait.';
+                                statusEl.textContent = msg;
                                 statusEl.classList.remove('hidden');
                             }
                         };
