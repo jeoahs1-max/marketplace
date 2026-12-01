@@ -1288,11 +1288,12 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         type: kind,
+                        quotaIndex: used,
+                        notificationChannel: localStorage.getItem('jeoahs_notification_channel') || 'dashboard',
                         caption,
                         imageUrl: sample.imageUrl || '',
                         videoUrl,
                         productUrl: `${window.location.origin}/affiliate-storefront.html?role=affilie`,
-                        platforms,
                         storeName: acc.storeName || acc.email?.split('@')[0] || "Vitrine Affilié JEOAH'S",
                         userEmail: acc.email || '',
                         role: 'affilie'

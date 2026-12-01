@@ -747,10 +747,11 @@
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({
                                         type: 'video',
+                                        quotaIndex: Number(localStorage.getItem('jeoahs_vendor_ad_videos_used') || 0),
+                                        notificationChannel: localStorage.getItem('jeoahs_notification_channel') || 'dashboard',
                                         caption: `Découvrez ${saved.productName || 'notre nouveauté'} sur JEOAH'S Market Place ! Commandez en toute sécurité : ${window.location.origin}/affiliate-storefront.html?role=vendeur`,
                                         videoUrl: saved.videoUrl || '',
                                         productUrl: `${window.location.origin}/affiliate-storefront.html?role=vendeur`,
-                                        platforms: ['TikTok', 'Instagram Reels', 'Facebook', 'YouTube Shorts'],
                                         storeName: acc.storeName || "Boutique Vendeur JEOAH'S",
                                         userEmail: acc.email || '',
                                         role: 'vendeur'

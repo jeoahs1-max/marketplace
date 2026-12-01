@@ -154,6 +154,8 @@
             }
             const authUser = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null');
             const plannedProductCount = document.getElementById('vendor-planned-count')?.value || '5-15';
+            const notificationChannel = document.getElementById('vendor-notification-channel')?.value || 'dashboard';
+            localStorage.setItem('jeoahs_notification_channel', notificationChannel);
             localStorage.setItem('jeoahs_vendor_store', JSON.stringify({
                 vendorName,
                 phone,
@@ -187,6 +189,7 @@
                             email: authUser.email,
                             vendorOnboardingDone: true,
                             plannedProductCount,
+                            notificationChannel,
                             storefrontRole: 'vendeur',
                             storefront: {
                                 storeName: vendorName,
@@ -260,6 +263,14 @@
                             <option value="50+">Plus de 50 produits (Grande boutique)</option>
                         </select>
                         <p class="text-[11px] text-gray-500 mt-1">Ce chiffre est uniquement utilisé en interne par JEOAH pour adapter automatiquement le planning et le format de vos vidéos publicitaires.</p>
+                    </div>
+                    <div class="mt-4">
+                        <label for="vendor-notification-channel" class="block text-sm font-semibold text-gray-800 mb-2">Moyen de notification obligatoire (*) <span class="text-xs font-normal text-indigo-700">(Alertes après chaque publication JEOAH &amp; commandes)</span></label>
+                        <select id="vendor-notification-channel" required class="block w-full px-4 py-3 border border-gray-300 rounded-xl bg-white font-semibold text-gray-800">
+                            <option value="whatsapp">📱 WhatsApp (sur votre téléphone privé)</option>
+                            <option value="email">📧 E-mail (sur votre adresse de compte)</option>
+                            <option value="dashboard" selected>🔔 Tableau de bord JEOAH'S</option>
+                        </select>
                     </div>
                     <div class="mt-4">
                         <label for="vendor-email" class="block text-sm font-semibold text-gray-800 mb-2">E-mail de
