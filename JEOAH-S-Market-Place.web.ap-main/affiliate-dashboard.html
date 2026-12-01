@@ -1313,12 +1313,20 @@
         document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const acc = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null') || {};
-                const localProds = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
+                let localProds = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
                 if (acc.email && (!Array.isArray(localProds) || !localProds.length)) {
                     const r = await fetch(`/api/user-sync?email=${encodeURIComponent(acc.email)}`, { cache: 'no-store' });
                     const j = await r.json().catch(() => null);
                     if (j?.ok && Array.isArray(j.data?.affiliateProducts) && j.data.affiliateProducts.length) {
-                        localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(j.data.affiliateProducts));
+                        localProds = j.data.affiliateProducts;
+                        localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(localProds));
+                    }
+                }
+                if ((!Array.isArray(localProds) || !localProds.length) && (acc.internalAdmin || acc.testAccount || String(acc.email || '').toLowerCase() === 'jeoahs1@gmail.com')) {
+                    const cr = await fetch('/api/user-sync?scope=central', { cache: 'no-store' });
+                    const cj = await cr.json().catch(() => null);
+                    if (cj?.ok && Array.isArray(cj.products) && cj.products.length) {
+                        localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(cj.products));
                     }
                 }
             } catch (_) {}
