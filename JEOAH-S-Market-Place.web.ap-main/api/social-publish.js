@@ -10,8 +10,10 @@ if (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 && !admin.apps.length) {
   } catch (_) {}
 }
 
-const TEXT_ROTATION = ['Facebook', 'LinkedIn', 'Instagram'];
-const VIDEO_ROTATION = ['YouTube', 'Facebook', 'TikTok', 'Instagram'];
+// Routage strict par format (JEOAH ne poste JAMAIS une vidéo sur un réseau texte-seul, ni un texte-seul sur un réseau vidéo-seul)
+const TEXT_ROTATION = ['Facebook', 'LinkedIn', 'X', 'Reddit', 'Telegram'];
+const VIDEO_ROTATION = ['YouTube', 'TikTok', 'Instagram', 'Facebook', 'Telegram'];
+const OFFICIAL_WHATSAPP_CHANNEL = 'https://whatsapp.com/channel/0029VbCM4oW4NVim1H7Qb21n';
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -40,6 +42,7 @@ module.exports = async (req, res) => {
     storeName: String(body.storeName || "JEOAH'S Market Place").slice(0, 100),
     userEmail,
     notificationChannel,
+    whatsappChannel: OFFICIAL_WHATSAPP_CHANNEL,
     role: String(body.role || 'affilie'),
     approvedAt: new Date().toISOString()
   };
