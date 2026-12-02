@@ -627,20 +627,29 @@
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                             <div class="md:col-span-5 space-y-2.5">
-                                <div class="aspect-video rounded-2xl bg-black/70 border border-white/15 overflow-hidden relative flex items-center justify-center">
-                                    <video id="ney-live-camera" autoplay muted playsinline class="hidden w-full h-full object-cover"></video>
-                                    <div id="ney-live-placeholder" class="text-center p-4 space-y-1.5">
-                                        <i class="fas fa-video text-3xl text-pink-400"></i>
-                                        <p class="text-xs font-bold text-white">Aperçu Caméra / Direct de Ney</p>
-                                        <p class="text-[11px] text-purple-200">Cliquez « Démarrer Caméra Live » ou générez le script vocal multilingue.</p>
+                                <div id="ney-live-stage" class="aspect-video rounded-2xl bg-black/70 border border-purple-400/30 overflow-hidden relative flex items-center justify-center shadow-lg">
+                                    <img id="ney-live-avatar" src="/public/assets/ney-avatar-live.jpg" alt="Avatar officiel de Ney — Présentatrice JEOAH'S Market Place" class="w-full h-full object-cover transition-transform duration-700">
+                                    <video id="ney-live-camera" autoplay muted playsinline class="hidden w-full h-full object-cover absolute inset-0"></video>
+                                    <div id="ney-live-placeholder" class="hidden"></div>
+                                    <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 bg-slate-950/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15">
+                                        <div class="min-w-0">
+                                            <p class="text-[11px] font-extrabold text-white truncate">Ney — Ambassadrice JEOAH'S Market Place</p>
+                                            <p id="ney-live-caption-bar" class="text-[10px] text-purple-200 truncate">Avatar Studio IA officiel • Prête pour le direct</p>
+                                        </div>
+                                        <span id="ney-live-wave" class="hidden shrink-0 inline-flex items-center gap-0.5 text-pink-400 text-[10px] font-extrabold">
+                                            <i class="fas fa-waveform-lines animate-pulse"></i> LIVE
+                                        </span>
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
-                                    <button type="button" id="ney-start-cam-btn" onclick="toggleNeyLiveCamera()" class="flex-1 py-2 px-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-extrabold shadow">
-                                        <i class="fas fa-circle mr-1"></i> Démarrer Caméra Live
+                                    <button type="button" id="ney-start-avatar-btn" onclick="toggleNeyAvatarLive()" class="flex-1 py-2 px-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-extrabold shadow">
+                                        <i class="fas fa-play mr-1"></i> Lancer Live Avatar Ney
                                     </button>
                                     <button type="button" onclick="speakNeyLiveScript()" class="py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/25">
                                         <i class="fas fa-volume-up mr-1"></i> Voix HD Ney
+                                    </button>
+                                    <button type="button" id="ney-start-cam-btn" onclick="toggleNeyLiveCamera()" title="Utiliser votre webcam à la place de l'avatar" class="py-2 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 text-[11px] font-bold border border-white/15">
+                                        <i class="fas fa-video"></i>
                                     </button>
                                 </div>
                             </div>
@@ -687,7 +696,7 @@
                         class="bg-gradient-to-br from-indigo-700 via-purple-700 to-pink-600 text-white p-5 rounded-3xl shadow-xl flex flex-col gap-3.5">
                         <div class="flex items-center justify-between border-b border-white/15 pb-3">
                             <div class="flex items-center gap-2.5">
-                                <span class="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-lg"><i class="fas fa-robot text-white"></i></span>
+                                <img src="/public/assets/ney-avatar-live.jpg" alt="Ney" class="w-10 h-10 rounded-2xl object-cover border border-white/30 shadow">
                                 <div>
                                     <strong class="text-sm block leading-tight">Ney — Chef &amp; Superviseur</strong>
                                     <span class="text-[11px] text-purple-100">Direction Admin • Vitrine Centrale • Live</span>
@@ -1273,10 +1282,47 @@
             }
         }
 
+        let neyAvatarLiveActive = false;
+        function toggleNeyAvatarLive() {
+            const avatar = document.getElementById('ney-live-avatar');
+            const video = document.getElementById('ney-live-camera');
+            const btn = document.getElementById('ney-start-avatar-btn');
+            const badge = document.getElementById('ney-live-badge');
+            const wave = document.getElementById('ney-live-wave');
+            const captionBar = document.getElementById('ney-live-caption-bar');
+            const stage = document.getElementById('ney-live-stage');
+
+            if (neyLiveStream) {
+                neyLiveStream.getTracks().forEach(t => t.stop());
+                neyLiveStream = null;
+                if (video) { video.srcObject = null; video.classList.add('hidden'); }
+            }
+            neyAvatarLiveActive = !neyAvatarLiveActive;
+            if (neyAvatarLiveActive) {
+                avatar?.classList.remove('hidden');
+                avatar?.classList.add('scale-105');
+                stage?.classList.add('ring-2', 'ring-pink-500');
+                wave?.classList.remove('hidden');
+                if (btn) btn.innerHTML = '<i class="fas fa-stop mr-1"></i> Arrêter Live Avatar';
+                if (badge) { badge.textContent = '🔴 EN DIRECT — AVATAR NEY'; badge.className = 'text-[11px] font-extrabold bg-red-600 text-white px-3 py-1 rounded-full animate-pulse'; }
+                if (captionBar) captionBar.textContent = 'Diffusion Avatar Ney active • Voix HD multilingue';
+                const txt = (document.getElementById('ney-live-script-box')?.value || '').trim();
+                if (txt) speakNeyAdmin(txt);
+            } else {
+                avatar?.classList.remove('scale-105');
+                stage?.classList.remove('ring-2', 'ring-pink-500');
+                wave?.classList.add('hidden');
+                if (btn) btn.innerHTML = '<i class="fas fa-play mr-1"></i> Lancer Live Avatar Ney';
+                if (badge) { badge.textContent = 'Hors ligne'; badge.className = 'text-[11px] font-extrabold bg-white/15 border border-white/25 px-3 py-1 rounded-full'; }
+                if (captionBar) captionBar.textContent = 'Avatar Studio IA officiel • Prête pour le direct';
+            }
+        }
+
         function speakNeyLiveScript() {
             const txt = (document.getElementById('ney-live-script-box')?.value || '').trim();
             if (!txt) { alert('Générez ou écrivez d’abord le script Live de Ney.'); return; }
-            speakNeyAdmin(txt);
+            if (!neyAvatarLiveActive) toggleNeyAvatarLive();
+            else speakNeyAdmin(txt);
         }
 
         (async function hydrateRealAdminWidgets() {
