@@ -667,10 +667,34 @@
                                         <input id="ney-live-topic" type="text" value="Présentation officielle de JEOAH'S Market Place et de la Vitrine Centrale" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-2 text-xs font-semibold">
                                     </label>
                                 </div>
-                                <button type="button" onclick="generateNeyLiveScript()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white font-extrabold text-xs shadow">
-                                    <i class="fas fa-wand-magic-sparkles mr-1"></i> Générer le script Live multilingue de Ney
-                                </button>
-                                <textarea id="ney-live-script-box" rows="4" placeholder="Le script de présentation en direct de Ney apparaîtra ici..." class="w-full rounded-xl bg-slate-950/70 border border-white/20 p-3 text-xs text-purple-100 leading-relaxed"></textarea>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" id="ney-live-gen-btn" onclick="generateNeyLiveScript(false)" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white font-extrabold text-xs shadow">
+                                        <i class="fas fa-wand-magic-sparkles mr-1"></i> 1. Générer le script complet Live 30 min (avec Q&amp;R)
+                                    </button>
+                                </div>
+                                <textarea id="ney-live-script-box" rows="6" placeholder="Le conducteur complet de 30 minutes (Accueil, Acheteurs, Vendeurs, Affiliés, Q&R spectateurs, Clôture) apparaîtra ici..." class="w-full rounded-xl bg-slate-950/70 border border-white/20 p-3 text-xs text-purple-100 leading-relaxed"></textarea>
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <input id="ney-live-feedback" type="text" placeholder="Pas satisfaite du script ? Dites à Ney quoi modifier (ex : plus dynamique, insiste sur la sécurité)..." class="flex-1 rounded-xl bg-slate-950/70 border border-white/20 px-3 py-2 text-xs text-white placeholder-purple-300/70 focus:outline-none">
+                                    <button type="button" id="ney-live-refine-btn" onclick="generateNeyLiveScript(true)" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow shrink-0">
+                                        <i class="fas fa-rotate mr-1"></i> Refaire le script
+                                    </button>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                    <button type="button" id="ney-live-approve-btn" onclick="approveNeyLiveScript()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">
+                                        <i class="fas fa-check-circle mr-1.5"></i> 2. Donner mon accord CEO pour ce Live (30 min)
+                                    </button>
+                                    <span id="ney-live-approval-status" class="text-[11px] font-bold text-purple-200">En attente de votre accord CEO avant diffusion.</span>
+                                </div>
+                                <div class="pt-2 border-t border-white/15 space-y-1.5">
+                                    <label class="block text-[11px] font-extrabold text-pink-200"><i class="fas fa-comments mr-1"></i> Question d'un spectateur en direct (Ney répond à l'oral immédiatement) :</label>
+                                    <div class="flex gap-2">
+                                        <input id="ney-live-viewer-q" type="text" placeholder="Ex : Comment recevoir mon argent par MonCash ? Est-ce sécurisé ?" class="flex-1 rounded-xl bg-slate-950/70 border border-pink-400/30 px-3 py-2 text-xs text-white placeholder-purple-300/70 focus:outline-none">
+                                        <button type="button" id="ney-live-qa-btn" onclick="answerViewerQuestionLive()" class="px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-extrabold shadow shrink-0">
+                                            <i class="fas fa-microphone-lines mr-1"></i> Répondre en direct
+                                        </button>
+                                    </div>
+                                    <p id="ney-live-qa-reply" class="hidden text-[11px] text-emerald-200 bg-white/10 rounded-xl p-2.5 leading-relaxed"></p>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -1259,31 +1283,91 @@
             }
         }
 
-        async function generateNeyLiveScript() {
+        let neyLiveApproved = false;
+
+        async function generateNeyLiveScript(isRefine = false) {
             const lang = document.getElementById('ney-live-lang')?.value || 'fr';
-            const topic = (document.getElementById('ney-live-topic')?.value || 'Présentation de JEOAH\'S Market Place').trim();
+            const topic = (document.getElementById('ney-live-topic')?.value || "Présentation officielle de JEOAH'S Market Place").trim();
             const box = document.getElementById('ney-live-script-box');
-            if (box) box.value = 'Ney prépare votre script de présentation Live multilingue...';
+            const feedbackEl = document.getElementById('ney-live-feedback');
+            const feedback = (feedbackEl?.value || '').trim();
+            const currentScript = (box?.value || '').trim();
+            const statusEl = document.getElementById('ney-live-approval-status');
+            neyLiveApproved = false;
+            if (statusEl) { statusEl.className = 'text-[11px] font-bold text-amber-200'; statusEl.textContent = isRefine ? 'Ney retravaille votre script 30 min selon vos consignes...' : 'Ney rédige le conducteur complet du Live 30 min (avec Q&R)...'; }
+            if (box && !isRefine) box.value = 'Ney prépare votre script complet de 30 minutes (6 séquences + Questions/Réponses spectateurs)...';
+            try {
+                const prompt = isRefine
+                    ? `Voici le script actuel du Live 30 minutes de JEOAH'S Market Place :\n"${currentScript.slice(0, 2200)}"\n\nConsignes de modification de la CEO : ${feedback || 'Rends-le plus prestigieux, plus chaleureux et encore plus convaincant.'}\n\nRéécris ce conducteur complet de 30 minutes en appliquant strictement ses consignes, sans astérisques ni markdown. Réponds STRICTEMENT dans la langue demandée.`
+                    : `Rédige un conducteur complet et professionnel de Live Streaming de 30 MINUTES (sans astérisques ni markdown, ton plein d'assurance, d'altruisme, de professionnalisme et de sûreté) pour JEOAH'S Market Place (https://www.jeoahs.com) sur le sujet : "${topic}".
+Structure obligatoire en 6 séquences minutées :
+[00:00 - 04:00] Accueil chaleureux & Présentation de JEOAH'S Market Place
+[04:00 - 10:00] Espace Acheteurs : Vitrine Centrale, comparaison de prix, paiement sécurisé en séquestre et confirmation de livraison
+[10:00 - 16:00] Espace Vendeurs : Ouvrir sa boutique en ligne, assistant IA JEOAH, paiements locaux et internationaux (MonCash, NatCash, Payoneer, Wise)
+[16:00 - 21:00] Espace Affiliés : Gagner des commissions avec Amazon, AliExpress et Shein sans stock
+[21:00 - 27:00] Questions fréquentes des spectateurs en direct (5 vraies questions de spectateurs + réponses claires et rassurantes de Ney sur la sécurité, les retraits, les frais, la livraison et l'inscription)
+[27:00 - 30:00] Appel à l'action final vers www.jeoahs.com et clôture chaleureuse.
+Réponds STRICTEMENT dans la langue demandée.`;
+                const res = await fetch('/api/ney-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-admin-email': 'jeoahs1@gmail.com' },
+                    body: JSON.stringify({ prompt, language: lang, task: 'live_script', adminEmail: 'jeoahs1@gmail.com' })
+                });
+                const d = await res.json().catch(() => null);
+                if (box) box.value = String(d?.reply || "Bienvenue en direct sur JEOAH'S Market Place !").replace(/\*\*+/g, '').replace(/^#+\s*/gm, '');
+                if (isRefine && feedbackEl) feedbackEl.value = '';
+                if (statusEl) { statusEl.className = 'text-[11px] font-bold text-purple-200'; statusEl.textContent = 'Relisez le script 30 min, modifiez si besoin, puis cliquez sur « 2. Donner mon accord CEO ».'; }
+            } catch (_) {
+                if (box) box.value = "Bienvenue en direct sur JEOAH'S Market Place ! Découvrez nos boutiques vérifiées et achetez en toute sécurité.";
+            }
+        }
+
+        function approveNeyLiveScript() {
+            const txt = (document.getElementById('ney-live-script-box')?.value || '').trim();
+            const statusEl = document.getElementById('ney-live-approval-status');
+            if (!txt || txt.startsWith('Ney prépare')) {
+                if (statusEl) { statusEl.className = 'text-[11px] font-bold text-amber-300'; statusEl.textContent = 'Générez d’abord le script 30 min avant de donner votre accord.'; }
+                return;
+            }
+            neyLiveApproved = true;
+            if (statusEl) { statusEl.className = 'text-[11px] font-extrabold text-emerald-300'; statusEl.textContent = '✅ Accord CEO validé ! Vous pouvez cliquer sur « Lancer Live Avatar Ney ».'; }
+        }
+
+        async function answerViewerQuestionLive() {
+            const qInput = document.getElementById('ney-live-viewer-q');
+            const replyBox = document.getElementById('ney-live-qa-reply');
+            const btn = document.getElementById('ney-live-qa-btn');
+            const lang = document.getElementById('ney-live-lang')?.value || 'fr';
+            const question = (qInput?.value || '').trim();
+            if (!question) return;
+            if (btn) btn.disabled = true;
+            if (replyBox) { replyBox.classList.remove('hidden'); replyBox.textContent = 'Ney prépare sa réponse en direct...'; }
             try {
                 const res = await fetch('/api/ney-admin', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'x-admin-email': 'jeoahs1@gmail.com' },
                     body: JSON.stringify({
-                        prompt: `Rédige un script de présentation Live Streaming dynamique et chaleureux (environ 1 minute à l'oral, sans astérisques ni markdown) sur le sujet : "${topic}". Réponds STRICTEMENT dans la langue demandée.`,
+                        prompt: `Un spectateur vient de poser cette question pendant le Live officiel de JEOAH'S Market Place : "${question}". Réponds-lui directement à l'oral en tant que Ney (ambassadrice officielle), de manière chaleureuse, rassurante, professionnelle et concise (4 à 6 phrases, sans astérisques ni markdown).`,
                         language: lang,
-                        task: 'live_script',
+                        task: 'live_qa',
                         adminEmail: 'jeoahs1@gmail.com'
                     })
                 });
                 const d = await res.json().catch(() => null);
-                if (box) box.value = String(d?.reply || 'Bienvenue en direct sur JEOAH\'S Market Place !').replace(/\*\*+/g, '').replace(/^#+\s*/gm, '');
+                const ans = String(d?.reply || "Merci pour votre excellente question ! Tout est sécurisé sur www.jeoahs.com.").replace(/\*\*+/g, '').trim();
+                if (replyBox) replyBox.textContent = `Ney (en direct) : ${ans}`;
+                if (qInput) qInput.value = '';
+                if (!neyAvatarLiveActive) toggleNeyAvatarLive(true);
+                speakNeyAdmin(ans);
             } catch (_) {
-                if (box) box.value = 'Bienvenue en direct sur JEOAH\'S Market Place ! Découvrez nos boutiques vérifiées et achetez en toute sécurité.';
+                if (replyBox) replyBox.textContent = 'Erreur temporaire pour générer la réponse Live.';
+            } finally {
+                if (btn) btn.disabled = false;
             }
         }
 
         let neyAvatarLiveActive = false;
-        function toggleNeyAvatarLive() {
+        function toggleNeyAvatarLive(forceOpenFromQa = false) {
             const avatar = document.getElementById('ney-live-avatar');
             const video = document.getElementById('ney-live-camera');
             const btn = document.getElementById('ney-start-avatar-btn');
@@ -1291,23 +1375,30 @@
             const wave = document.getElementById('ney-live-wave');
             const captionBar = document.getElementById('ney-live-caption-bar');
             const stage = document.getElementById('ney-live-stage');
+            const statusEl = document.getElementById('ney-live-approval-status');
 
+            if (!neyAvatarLiveActive && !forceOpenFromQa && !neyLiveApproved) {
+                if (statusEl) { statusEl.className = 'text-[11px] font-extrabold text-amber-300'; statusEl.textContent = '⚠️ Cliquez d’abord sur « 2. Donner mon accord CEO pour ce Live (30 min) » avant de passer en direct.'; }
+                return;
+            }
             if (neyLiveStream) {
                 neyLiveStream.getTracks().forEach(t => t.stop());
                 neyLiveStream = null;
                 if (video) { video.srcObject = null; video.classList.add('hidden'); }
             }
-            neyAvatarLiveActive = !neyAvatarLiveActive;
+            neyAvatarLiveActive = forceOpenFromQa ? true : !neyAvatarLiveActive;
             if (neyAvatarLiveActive) {
                 avatar?.classList.remove('hidden');
                 avatar?.classList.add('scale-105');
                 stage?.classList.add('ring-2', 'ring-pink-500');
                 wave?.classList.remove('hidden');
                 if (btn) btn.innerHTML = '<i class="fas fa-stop mr-1"></i> Arrêter Live Avatar';
-                if (badge) { badge.textContent = '🔴 EN DIRECT — AVATAR NEY'; badge.className = 'text-[11px] font-extrabold bg-red-600 text-white px-3 py-1 rounded-full animate-pulse'; }
+                if (badge) { badge.textContent = '🔴 EN DIRECT — AVATAR NEY (30 MIN)'; badge.className = 'text-[11px] font-extrabold bg-red-600 text-white px-3 py-1 rounded-full animate-pulse'; }
                 if (captionBar) captionBar.textContent = 'Diffusion Avatar Ney active • Voix HD multilingue';
-                const txt = (document.getElementById('ney-live-script-box')?.value || '').trim();
-                if (txt) speakNeyAdmin(txt);
+                if (!forceOpenFromQa) {
+                    const txt = (document.getElementById('ney-live-script-box')?.value || '').trim();
+                    if (txt) speakNeyAdmin(txt);
+                }
             } else {
                 avatar?.classList.remove('scale-105');
                 stage?.classList.remove('ring-2', 'ring-pink-500');
