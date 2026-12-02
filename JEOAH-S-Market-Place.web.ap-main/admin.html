@@ -544,6 +544,69 @@
                         </div>
                     </div>
 
+                    <!-- VALIDATION & PUBLICATION AUTOMATIQUE DES PUBLICITES OFFICIELLES DU SITE (NEY) -->
+                    <section id="ney-official-ads-studio" class="bg-white p-6 rounded-3xl border-2 border-emerald-200 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                            <div class="flex items-center gap-3">
+                                <span class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-lg shadow"><i class="fas fa-bullhorn"></i></span>
+                                <div>
+                                    <h3 class="font-extrabold text-base text-slate-900">Publicités Officielles du Site — Accord CEO &amp; Publication Automatique (Ney)</h3>
+                                    <p class="text-xs text-slate-500">Ney prépare vos pubs de lancement pour attirer vendeurs, affiliés et acheteurs. Rien n'est mis en ligne sans votre accord.</p>
+                                </div>
+                            </div>
+                            <span class="text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full">Connecté à Make.com</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                            <label class="block font-bold text-slate-700">Objectif de la pub :
+                                <select id="ney-ad-target" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
+                                    <option value="Lancement officiel de JEOAH'S Market Place (Vendeurs, Affiliés et Acheteurs)">Lancement Global (Tous)</option>
+                                    <option value="Recrutement de nouveaux Vendeurs sur JEOAH'S Market Place">Attirer des Vendeurs</option>
+                                    <option value="Recrutement de nouveaux Affiliés (Amazon, AliExpress, Shein) sur JEOAH'S Market Place">Attirer des Affiliés</option>
+                                    <option value="Attirer des Acheteurs sur la Vitrine Centrale JEOAH'S Market Place">Attirer des Acheteurs</option>
+                                </select>
+                            </label>
+                            <label class="block font-bold text-slate-700">Langue :
+                                <select id="ney-ad-lang" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
+                                    <option value="fr">🇫🇷 Français</option>
+                                    <option value="ht">🇭🇹 Kreyòl Ayisyen</option>
+                                    <option value="en">🇺🇸 English</option>
+                                    <option value="es">🇪🇸 Español</option>
+                                </select>
+                            </label>
+                            <label class="block font-bold text-slate-700">Réseau cible (1 pub = 1 réseau) :
+                                <select id="ney-ad-platform" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
+                                    <option value="Facebook">Facebook (Page officielle — Prêt)</option>
+                                    <option value="LinkedIn">LinkedIn (Texte + Lien)</option>
+                                    <option value="YouTube">YouTube (Vidéo uniquement — Prêt)</option>
+                                    <option value="X">X (Twitter)</option>
+                                    <option value="Telegram">Telegram</option>
+                                </select>
+                            </label>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2.5">
+                            <button type="button" id="ney-ad-generate-btn" onclick="generateNeyOfficialAd()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm transition">
+                                <i class="fas fa-wand-magic-sparkles mr-1.5"></i> 1. Demander à Ney de préparer la publicité
+                            </button>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            <textarea id="ney-ad-caption" rows="4" placeholder="Cliquez sur « Demander à Ney de préparer la publicité » ou écrivez directement votre annonce officielle ici..." class="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                <input id="ney-ad-url" type="url" value="https://www.jeoahs.com" placeholder="Lien du site (ex: https://www.jeoahs.com)" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
+                                <input id="ney-ad-media" type="url" placeholder="Lien image ou vidéo MP4 (obligatoire uniquement pour YouTube)" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                            <button type="button" id="ney-ad-approve-btn" onclick="approveAndPublishOfficialAd()" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-md transition">
+                                <i class="fas fa-check-circle mr-1.5"></i> 2. Donner mon accord &amp; Publier automatiquement
+                            </button>
+                            <span id="ney-ad-status" class="text-xs font-bold text-slate-600"></span>
+                        </div>
+                    </section>
+
                     <!-- STUDIO LIVE STREAMING MULTILINGUE DE NEY (FR / HT / EN / ES) -->
                     <section id="ney-live-studio" class="bg-gradient-to-br from-slate-900 via-purple-950 to-indigo-950 text-white p-6 rounded-3xl border border-purple-500/40 shadow-xl space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
@@ -1249,6 +1312,87 @@
                 }
             } catch (_) {}
         })();
+
+        async function generateNeyOfficialAd() {
+            const btn = document.getElementById('ney-ad-generate-btn');
+            const statusEl = document.getElementById('ney-ad-status');
+            const captionEl = document.getElementById('ney-ad-caption');
+            const target = document.getElementById('ney-ad-target')?.value || "Lancement officiel de JEOAH'S Market Place";
+            const language = document.getElementById('ney-ad-lang')?.value || 'fr';
+            const platform = document.getElementById('ney-ad-platform')?.value || 'Facebook';
+            if (btn) btn.disabled = true;
+            if (statusEl) { statusEl.className = 'text-xs font-bold text-indigo-700'; statusEl.textContent = 'Ney prépare votre publicité officielle...'; }
+            try {
+                let token = '';
+                try { token = await window.getNeyAdminToken(); } catch (_) {}
+                const prompt = `Rédige une publicité officielle courte, chaleureuse et prête à publier sur ${platform} pour le site JEOAH'S Market Place (https://www.jeoahs.com). Objectif : ${target}. Donne uniquement le texte final prêt à publier avec 3 à 5 hashtags pertinents, sans guillemets ni explication autour.`;
+                const resp = await fetch('/api/ney-admin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                    body: JSON.stringify({ prompt, language, task: 'campagne', adminEmail: 'jeoahs1@gmail.com' })
+                });
+                const data = await resp.json().catch(() => ({}));
+                const text = String(data.reply || '').replace(/\*\*/g, '').trim();
+                if (captionEl && text) captionEl.value = text;
+                if (statusEl) {
+                    statusEl.className = 'text-xs font-bold text-emerald-700';
+                    statusEl.textContent = 'Publicité prête ! Relisez-la puis cliquez sur « Donner mon accord & Publier automatiquement ».';
+                }
+            } catch (err) {
+                if (statusEl) { statusEl.className = 'text-xs font-bold text-rose-600'; statusEl.textContent = 'Erreur lors de la préparation par Ney.'; }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function approveAndPublishOfficialAd() {
+            const btn = document.getElementById('ney-ad-approve-btn');
+            const statusEl = document.getElementById('ney-ad-status');
+            const caption = (document.getElementById('ney-ad-caption')?.value || '').trim();
+            const targetPlatform = document.getElementById('ney-ad-platform')?.value || 'Facebook';
+            const productUrl = (document.getElementById('ney-ad-url')?.value || 'https://www.jeoahs.com').trim();
+            const mediaUrl = (document.getElementById('ney-ad-media')?.value || '').trim();
+            const isVideo = targetPlatform === 'YouTube';
+
+            if (!caption) {
+                if (statusEl) { statusEl.className = 'text-xs font-bold text-amber-700'; statusEl.textContent = 'Demandez d’abord à Ney de préparer la pub (ou écrivez votre texte).'; }
+                return;
+            }
+            if (isVideo && !mediaUrl) {
+                if (statusEl) { statusEl.className = 'text-xs font-bold text-amber-700'; statusEl.textContent = 'Pour YouTube, ajoutez le lien direct de votre vidéo MP4 dans le champ média.'; }
+                return;
+            }
+            if (btn) btn.disabled = true;
+            if (statusEl) { statusEl.className = 'text-xs font-bold text-indigo-700'; statusEl.textContent = `Envoi automatique en cours vers ${targetPlatform} (via Make.com)...`; }
+            try {
+                const resp = await fetch('/api/social-publish', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: isVideo ? 'video' : 'text',
+                        targetPlatform,
+                        caption,
+                        imageUrl: isVideo ? '' : mediaUrl,
+                        videoUrl: isVideo ? mediaUrl : '',
+                        productUrl,
+                        storeName: "JEOAH'S Market Place",
+                        userEmail: 'jeoahs1@gmail.com',
+                        notificationChannel: 'dashboard',
+                        role: 'admin'
+                    })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (data.ok) {
+                    if (statusEl) { statusEl.className = 'text-xs font-bold text-emerald-700'; statusEl.textContent = `✅ Accord validé ! Publié automatiquement sur ${targetPlatform} via Make.com.`; }
+                } else {
+                    if (statusEl) { statusEl.className = 'text-xs font-bold text-rose-600'; statusEl.textContent = data.error || 'Échec de l’envoi vers Make.com.'; }
+                }
+            } catch (err) {
+                if (statusEl) { statusEl.className = 'text-xs font-bold text-rose-600'; statusEl.textContent = 'Erreur réseau lors de la publication.'; }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
     </script>
 </body>
 
