@@ -629,6 +629,7 @@
                             <div class="md:col-span-5 space-y-2.5">
                                 <div id="ney-live-stage" class="aspect-video rounded-2xl bg-black/70 border border-purple-400/30 overflow-hidden relative flex items-center justify-center shadow-lg">
                                     <img id="ney-live-avatar" src="/public/assets/ney-avatar-live.jpg" alt="Avatar officiel de Ney — Présentatrice JEOAH'S Market Place" class="w-full h-full object-cover transition-transform duration-700">
+                                    <video id="ney-live-avatar-video" autoplay loop muted playsinline class="hidden w-full h-full object-cover absolute inset-0"></video>
                                     <video id="ney-live-camera" autoplay muted playsinline class="hidden w-full h-full object-cover absolute inset-0"></video>
                                     <div id="ney-live-placeholder" class="hidden"></div>
                                     <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 bg-slate-950/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15">
@@ -642,6 +643,9 @@
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
+                                    <button type="button" id="ney-animate-avatar-btn" onclick="generateNeyLiveAvatarVideo()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-pink-600 hover:from-amber-600 hover:to-pink-700 text-white text-xs font-extrabold shadow">
+                                        <i class="fas fa-film mr-1.5"></i> Animer Ney en Vidéo Réelle (Kling IA — Bouge, Parle &amp; Sourit)
+                                    </button>
                                     <button type="button" id="ney-start-avatar-btn" onclick="toggleNeyAvatarLive()" class="flex-1 py-2 px-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-extrabold shadow">
                                         <i class="fas fa-play mr-1"></i> Lancer Live Avatar Ney
                                     </button>
@@ -1299,14 +1303,15 @@
             try {
                 const prompt = isRefine
                     ? `Voici le script actuel du Live 30 minutes de JEOAH'S Market Place :\n"${currentScript.slice(0, 2200)}"\n\nConsignes de modification de la CEO : ${feedback || 'Rends-le plus prestigieux, plus chaleureux et encore plus convaincant.'}\n\nRéécris ce conducteur complet de 30 minutes en appliquant strictement ses consignes, sans astérisques ni markdown. Réponds STRICTEMENT dans la langue demandée.`
-                    : `Rédige un conducteur complet et professionnel de Live Streaming de 30 MINUTES (sans astérisques ni markdown, ton plein d'assurance, d'altruisme, de professionnalisme et de sûreté) pour JEOAH'S Market Place (https://www.jeoahs.com) sur le sujet : "${topic}".
+                    : `Rédige un conducteur complet, ultra-humain et charismatique de Live Streaming de 30 MINUTES (sans astérisques ni markdown, ton naturel plein d'assurance, d'altruisme, de chaleur humaine, d'anecdotes vraies et de sûreté) pour JEOAH'S Market Place (https://www.jeoahs.com) sur le sujet : "${topic}".
+NE COMMENCE JAMAIS brutalement comme un robot ! Inclus de VRAIS PRÉLIMINAIRES chaleureux, des sourires naturels, des anecdotes parlantes et de l'interaction directe avec le public.
 Structure obligatoire en 6 séquences minutées :
-[00:00 - 04:00] Accueil chaleureux & Présentation de JEOAH'S Market Place
-[04:00 - 10:00] Espace Acheteurs : Vitrine Centrale, comparaison de prix, paiement sécurisé en séquestre et confirmation de livraison
-[10:00 - 16:00] Espace Vendeurs : Ouvrir sa boutique en ligne, assistant IA JEOAH, paiements locaux et internationaux (MonCash, NatCash, Payoneer, Wise)
-[16:00 - 21:00] Espace Affiliés : Gagner des commissions avec Amazon, AliExpress et Shein sans stock
-[21:00 - 27:00] Questions fréquentes des spectateurs en direct (5 vraies questions de spectateurs + réponses claires et rassurantes de Ney sur la sécurité, les retraits, les frais, la livraison et l'inscription)
-[27:00 - 30:00] Appel à l'action final vers www.jeoahs.com et clôture chaleureuse.
+[00:00 - 05:00] Préliminaires chaleureux & Connexion avec le public (saluer les spectateurs qui arrivent, demander en commentaire depuis quelle ville/pays ils nous regardent — Port-au-Prince, Cap-Haïtien, Miami, Montréal, Paris, République Dominicaine — raconter une vraie anecdote vivante et complice sur le stress d'acheter ou vendre en ligne sans confiance avant JEOAH'S)
+[05:00 - 11:00] Espace Acheteurs : Vitrine Centrale, comparaison de prix, paiement sécurisé en séquestre et confirmation de livraison (avec une anecdote concrète qui rassure)
+[11:00 - 17:00] Espace Vendeurs : Ouvrir sa boutique professionnelle, assistant IA JEOAH qui aide à vendre, paiements locaux et internationaux (MonCash, NatCash, Payoneer, Wise)
+[17:00 - 22:00] Espace Affiliés : Gagner des commissions avec Amazon, AliExpress et Shein sans avoir de stock
+[22:00 - 27:30] Questions fréquentes des spectateurs en direct (5 vraies questions que le public pose + réponses vivantes, souriantes et rassurantes de Ney sur la sécurité, les retraits, les frais, la livraison et l'inscription)
+[27:30 - 30:00] Appel à l'action inspirant vers www.jeoahs.com, remerciement personnel aux spectateurs et clôture chaleureuse.
 Réponds STRICTEMENT dans la langue demandée.`;
                 const res = await fetch('/api/ney-admin', {
                     method: 'POST',
@@ -1408,6 +1413,61 @@ Réponds STRICTEMENT dans la langue demandée.`;
                 if (captionBar) captionBar.textContent = 'Avatar Studio IA officiel • Prête pour le direct';
             }
         }
+
+        function applyNeyAvatarVideoUrl(videoUrl) {
+            if (!videoUrl) return;
+            const vid = document.getElementById('ney-live-avatar-video');
+            const img = document.getElementById('ney-live-avatar');
+            const captionBar = document.getElementById('ney-live-caption-bar');
+            if (vid) {
+                vid.src = videoUrl;
+                vid.classList.remove('hidden');
+                vid.play().catch(() => {});
+            }
+            if (img) img.classList.add('hidden');
+            if (captionBar) captionBar.textContent = '✨ Avatar Vidéo Réel de Ney actif (Kling IA — Bouge, Parle & Sourit)';
+        }
+
+        async function generateNeyLiveAvatarVideo() {
+            const btn = document.getElementById('ney-animate-avatar-btn');
+            const captionBar = document.getElementById('ney-live-caption-bar');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1.5"></i> Animation Kling IA en cours (~60-90s)...'; }
+            if (captionBar) captionBar.textContent = 'Kling IA anime votre avatar Ney (mouvements, sourires, parole)...';
+            try {
+                const startRes = await fetch('/api/ney-live-avatar-video', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ imageUrl: 'https://www.jeoahs.com/public/assets/ney-avatar-live.jpg' })
+                });
+                const startData = await startRes.json().catch(() => ({}));
+                if (!startData.ok || !startData.requestId) {
+                    if (captionBar) captionBar.textContent = startData.error || 'Impossible de lancer l’animation vidéo.';
+                    return;
+                }
+                const requestId = startData.requestId;
+                for (let attempt = 0; attempt < 45; attempt++) {
+                    await new Promise(r => setTimeout(r, 4000));
+                    const pollRes = await fetch(`/api/ney-live-avatar-video?requestId=${encodeURIComponent(requestId)}`, { cache: 'no-store' });
+                    const pollData = await pollRes.json().catch(() => ({}));
+                    if (pollData.status === 'COMPLETED' && pollData.videoUrl) {
+                        try { localStorage.setItem('ney_live_avatar_video_url', pollData.videoUrl); } catch (_) {}
+                        applyNeyAvatarVideoUrl(pollData.videoUrl);
+                        return;
+                    }
+                    if (captionBar) captionBar.textContent = `Rendu vidéo réaliste de Ney en cours... (${(attempt + 1) * 4}s)`;
+                }
+                if (captionBar) captionBar.textContent = 'Le rendu prend un peu plus de temps que prévu — réessayez dans un instant.';
+            } catch (_) {
+                if (captionBar) captionBar.textContent = 'Erreur réseau lors de l’animation vidéo de Ney.';
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-film mr-1.5"></i> Animer Ney en Vidéo Réelle (Kling IA — Bouge, Parle &amp; Sourit)'; }
+            }
+        }
+
+        try {
+            const savedNeyVid = localStorage.getItem('ney_live_avatar_video_url');
+            if (savedNeyVid) applyNeyAvatarVideoUrl(savedNeyVid);
+        } catch (_) {}
 
         function speakNeyLiveScript() {
             const txt = (document.getElementById('ney-live-script-box')?.value || '').trim();
