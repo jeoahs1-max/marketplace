@@ -593,6 +593,12 @@
 
                         <div class="space-y-2.5">
                             <textarea id="ney-ad-caption" rows="4" placeholder="Cliquez sur « Demander à Ney de préparer la publicité » ou écrivez directement votre annonce officielle ici..." class="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input id="ney-ad-feedback" type="text" placeholder="Pas satisfaite ? Dites à Ney quoi changer (ex : plus luxueux, plus court, parle de MonCash, ajoute plus d'émotion)..." class="flex-1 rounded-xl border border-indigo-200 bg-indigo-50/40 px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                                <button type="button" id="ney-ad-refine-btn" onclick="generateNeyOfficialAd(true)" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-sm transition shrink-0">
+                                    <i class="fas fa-rotate mr-1"></i> Refaire selon mes consignes
+                                </button>
+                            </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                                 <input id="ney-ad-url" type="url" value="https://www.jeoahs.com" placeholder="Lien du site (ex: https://www.jeoahs.com)" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
                                 <input id="ney-ad-media" type="url" placeholder="Lien image ou vidéo MP4 (obligatoire uniquement pour YouTube)" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
@@ -1313,19 +1319,30 @@
             } catch (_) {}
         })();
 
-        async function generateNeyOfficialAd() {
+        async function generateNeyOfficialAd(isRefine = false) {
             const btn = document.getElementById('ney-ad-generate-btn');
+            const refineBtn = document.getElementById('ney-ad-refine-btn');
             const statusEl = document.getElementById('ney-ad-status');
             const captionEl = document.getElementById('ney-ad-caption');
+            const feedbackEl = document.getElementById('ney-ad-feedback');
             const target = document.getElementById('ney-ad-target')?.value || "Lancement officiel de JEOAH'S Market Place";
             const language = document.getElementById('ney-ad-lang')?.value || 'fr';
             const platform = document.getElementById('ney-ad-platform')?.value || 'Facebook';
+            const currentDraft = (captionEl?.value || '').trim();
+            const feedback = (feedbackEl?.value || '').trim();
+            if (isRefine && !feedback && !currentDraft) {
+                if (statusEl) { statusEl.className = 'text-xs font-bold text-amber-700'; statusEl.textContent = 'Écrivez ce que vous voulez changer dans la case ci-dessus, ou cliquez sur « 1. Demander à Ney ».'; }
+                return;
+            }
             if (btn) btn.disabled = true;
-            if (statusEl) { statusEl.className = 'text-xs font-bold text-indigo-700'; statusEl.textContent = 'Ney prépare votre publicité officielle...'; }
+            if (refineBtn) refineBtn.disabled = true;
+            if (statusEl) { statusEl.className = 'text-xs font-bold text-indigo-700'; statusEl.textContent = isRefine ? 'Ney retravaille la publicité selon vos consignes...' : 'Ney prépare votre publicité officielle...'; }
             try {
                 let token = '';
                 try { token = await window.getNeyAdminToken(); } catch (_) {}
-                const prompt = `Rédige une publicité officielle courte, chaleureuse et prête à publier sur ${platform} pour le site JEOAH'S Market Place (https://www.jeoahs.com). Objectif : ${target}. Donne uniquement le texte final prêt à publier avec 3 à 5 hashtags pertinents, sans guillemets ni explication autour.`;
+                const prompt = isRefine
+                    ? `Voici le brouillon actuel de la publicité officielle pour JEOAH'S Market Place (${platform}) :\n"${currentDraft}"\n\nConsignes de modification de la CEO : ${feedback || 'Propose une nouvelle version plus originale, plus percutante et plus élégante.'}\n\nRéécris entièrement la publicité en appliquant strictement ses consignes (objectif : ${target}, lien : https://www.jeoahs.com). Donne uniquement le nouveau texte final prêt à publier avec 3 à 5 hashtags, sans guillemets ni commentaire.`
+                    : `Rédige une publicité officielle courte, chaleureuse et prête à publier sur ${platform} pour le site JEOAH'S Market Place (https://www.jeoahs.com). Objectif : ${target}. Donne uniquement le texte final prêt à publier avec 3 à 5 hashtags pertinents, sans guillemets ni explication autour.`;
                 const resp = await fetch('/api/ney-admin', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -1334,14 +1351,18 @@
                 const data = await resp.json().catch(() => ({}));
                 const text = String(data.reply || '').replace(/\*\*/g, '').trim();
                 if (captionEl && text) captionEl.value = text;
+                if (isRefine && feedbackEl) feedbackEl.value = '';
                 if (statusEl) {
                     statusEl.className = 'text-xs font-bold text-emerald-700';
-                    statusEl.textContent = 'Publicité prête ! Relisez-la puis cliquez sur « Donner mon accord & Publier automatiquement ».';
+                    statusEl.textContent = isRefine
+                        ? 'Nouvelle version prête ! Si elle vous plaît, cliquez sur « 2. Donner mon accord & Publier automatiquement » (sinon redemandez une modif).'
+                        : 'Publicité prête ! Relisez-la puis cliquez sur « Donner mon accord & Publier automatiquement ».';
                 }
             } catch (err) {
                 if (statusEl) { statusEl.className = 'text-xs font-bold text-rose-600'; statusEl.textContent = 'Erreur lors de la préparation par Ney.'; }
             } finally {
                 if (btn) btn.disabled = false;
+                if (refineBtn) refineBtn.disabled = false;
             }
         }
 
