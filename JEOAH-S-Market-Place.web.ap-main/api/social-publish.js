@@ -11,9 +11,42 @@ if (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 && !admin.apps.length) {
 }
 
 // Routage strict par format (JEOAH ne poste JAMAIS une vidéo sur un réseau texte-seul, ni un texte-seul sur un réseau vidéo-seul)
-const TEXT_ROTATION = ['Facebook', 'LinkedIn', 'X', 'Reddit', 'Telegram'];
-const VIDEO_ROTATION = ['YouTube', 'TikTok', 'Instagram', 'Facebook', 'Telegram'];
+const TEXT_ROTATION = ['Facebook', 'LinkedIn', 'X', 'Threads', 'Pinterest', 'Reddit', 'Telegram'];
+const VIDEO_ROTATION = ['TikTok', 'Instagram', 'YouTube', 'Facebook', 'Telegram'];
 const OFFICIAL_WHATSAPP_CHANNEL = 'https://whatsapp.com/channel/0029VbCM4oW4NVim1H7Qb21n';
+
+// Cerveau de répartition intelligente de JEOAH (catégorie produit + heure + utilisateur = zéro encombrement des réseaux)
+function pickSmartPlatform({ isVideo, caption, storeName, userEmail, quotaIndex }) {
+  const txt = `${caption || ''} ${storeName || ''}`.toLowerCase();
+  const hour = new Date().getUTCHours();
+
+  // Score de base par réseau selon la catégorie produit & le moment de la journée
+  let pool = isVideo ? [...VIDEO_ROTATION] : [...TEXT_ROTATION];
+  if (!isVideo) {
+    if (/mode|beaut|bijou|sac|chauss|robe|parfum|maison|déco|deco|cuisine|style/i.test(txt)) {
+      pool = ['Pinterest', 'Facebook', 'Threads', 'X', 'Telegram', 'LinkedIn', 'Reddit'];
+    } else if (/tech|téléphone|iphone|laptop|pc|logiciel|business|bureau|pro|service|formation/i.test(txt)) {
+      pool = ['LinkedIn', 'X', 'Reddit', 'Facebook', 'Threads', 'Telegram', 'Pinterest'];
+    } else if (hour >= 12 && hour <= 19) {
+      pool = ['Facebook', 'X', 'Threads', 'Pinterest', 'LinkedIn', 'Telegram', 'Reddit'];
+    }
+  } else {
+    if (/mode|beaut|cuisine|astuce|promo|flash|tendance|lifestyle/i.test(txt)) {
+      pool = ['TikTok', 'Instagram', 'YouTube', 'Facebook', 'Telegram'];
+    } else if (/tutoriel|tech|comparatif|présentation|avis|guide/i.test(txt)) {
+      pool = ['YouTube', 'TikTok', 'Instagram', 'Facebook', 'Telegram'];
+    }
+  }
+
+  // Hash déterministe par utilisateur + heure + quotaIndex pour répartir plusieurs vendeurs sur différents réseaux sans spammer
+  const seedStr = `${userEmail || 'guest'}|${quotaIndex}|${hour}`;
+  let hash = 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    hash = ((hash << 5) - hash + seedStr.charCodeAt(i)) | 0;
+  }
+  const idx = Math.abs(hash + quotaIndex) % pool.length;
+  return pool[idx];
+}
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -25,11 +58,19 @@ module.exports = async (req, res) => {
   const body = req.body || {};
   const isVideo = body.type === 'video';
   const quotaIndex = Math.max(0, Number(body.quotaIndex || 0));
-  const rotation = isVideo ? VIDEO_ROTATION : TEXT_ROTATION;
-  // JEOAH choisit STRICTEMENT 1 seul réseau cible par publication (ne jamais brûler 3 quotas en même temps !)
-  const targetPlatform = String(body.targetPlatform || rotation[quotaIndex % rotation.length]);
   const notificationChannel = String(body.notificationChannel || 'dashboard');
   const userEmail = String(body.userEmail || '').trim().toLowerCase().slice(0, 100);
+  // JEOAH choisit STRICTEMENT 1 seul réseau cible par publication (ne jamais brûler plusieurs quotas ni encombrer un seul réseau !)
+  const targetPlatform = String(
+    body.targetPlatform ||
+    pickSmartPlatform({
+      isVideo,
+      caption: body.caption,
+      storeName: body.storeName,
+      userEmail,
+      quotaIndex
+    })
+  );
 
   const payload = {
     source: "JEOAH'S Market Place",
