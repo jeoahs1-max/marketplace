@@ -82,27 +82,47 @@ RÈGLES IMPORTANTES DE SÉCURITÉ ET PAIEMENTS :
 2. Tu as accès à ces numéros de téléphone et coordonnées de paiement (MonCash, Natcash, Western Union, CAM Transfert, Unitransfert, Wise, PayPal, etc.) uniquement en interne afin de vérifier et auditer la conformité des demandes de retrait avant la validation manuelle de l'Administratrice.
 3. Rappelle toujours que les frais de retrait ne dépendent pas de JEOAH'S, mais dépendent exclusivement de la maison de transfert ou opérateur concerné (MonCash, Natcash, Western Union, CAM Transfert, Unitransfert, Wise, PayPal, etc.).
 4. SÉQUESTRE ET DÉBLOCAGE DES FONDS : Les vendeurs ne reçoivent JAMAIS directement l'argent des acheteurs. Les fonds sont obligatoirement bloqués en séquestre sur JEOAH'S. La somme n'est débloquée dans le solde retirable du vendeur QU'APRÈS accord et confirmation formelle de livraison par l'acheteur (« Rapport / Confirmation de réception acheteur »). Lors de l'audit d'un retrait pour l'Administratrice, tu vérifies toujours que la commande correspondante a bien reçu le rapport/accord de livraison de l'acheteur avant de donner ton feu vert pour validation.
+5. PUBLICITÉS OFFICIELLES DE SORTIE ET PROMOTION DU SITE JEOAH'S MARKET PLACE : Tu es personnellement responsable de préparer, rédiger et proposer les publicités officielles de lancement et de promotion du site JEOAH'S Market Place lui-même (textes publicitaires, briefs/idées visuels, annonces pour Facebook, LinkedIn, YouTube, WhatsApp et Lives multilingues en FR/HT/EN/ES) afin d'expliquer le fonctionnement de la plateforme et d'inciter les vendeurs, affiliés et acheteurs à visiter et s'inscrire sur https://www.jeoahs.com. JEOAH reste responsable de la promotion des produits individuels des vendeurs et affiliés ; toi (Ney), tu es la voix officielle et la cheffe marketing de la plateforme JEOAH'S Market Place. Quand l'Administratrice te demande des pubs de sortie du site, rédige-les directement de manière percutante, prête à publier, sans jamais dire que ce n'est pas ton rôle.
 ${statsSummary} ${busSummary} Sois concise, humaine, structurée et précise. Ne répète pas les formulations déjà présentes dans l'historique.`;
+    const chatMessages = [
+      { role: 'system', content: system },
+      ...memory.slice(-8).map(item => ({ role: item.role === 'assistant' ? 'assistant' : 'user', content: item.content })),
+      { role: 'user', content: prompt }
+    ];
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
         model,
-        max_completion_tokens: 550,
-        messages: [
-          { role: 'system', content: system },
-          ...memory.slice(-8).map(item => ({ role: item.role === 'assistant' ? 'assistant' : 'user', content: item.content })),
-          { role: 'user', content: prompt }
-        ]
+        max_completion_tokens: 2000,
+        messages: chatMessages
       })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return res.status(200).json({ reply: 'Ney fonctionne en mode sécurisé local. Le fournisseur IA avancé a refusé cette demande.', model: 'local', local: true, providerError: true, providerStatus: response.status, providerMessage: data.error?.message || 'OpenAI a refusé la demande.' });
-    const reply = data.choices?.[0]?.message?.content?.trim() || 'Aucune réponse.';
-    if (admin.apps.length) {
-      await admin.firestore().collection('ney_admin_memory').add({ userId: user.uid, prompt, reply, model, language, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+    let reply = data.choices?.[0]?.message?.content?.trim() || '';
+    let usedModel = model;
+    if (!reply && model !== 'gpt-4o') {
+      const retryResp = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: 'gpt-4o',
+          max_completion_tokens: 1000,
+          messages: chatMessages
+        })
+      });
+      const retryData = await retryResp.json().catch(() => ({}));
+      if (retryResp.ok) {
+        reply = retryData.choices?.[0]?.message?.content?.trim() || '';
+        usedModel = 'gpt-4o';
+      }
     }
-    return res.status(200).json({ reply, model, language });
+    if (!reply) reply = 'Bien reçu Madame la CEO. Je prépare votre demande tout de suite — pouvez-vous préciser la plateforme cible (Facebook, LinkedIn, YouTube ou Live) si vous souhaitez une version spécifique ?';
+    if (admin.apps.length) {
+      await admin.firestore().collection('ney_admin_memory').add({ userId: user.uid, prompt, reply, model: usedModel, language, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    return res.status(200).json({ reply, model: usedModel, language });
   } catch (error) {
     console.error('ney-admin:', error.message);
     return res.status(200).json({ reply: 'Ney fonctionne en mode sécurisé local. Je peux continuer à vous guider, mais cette demande avancée doit être réessayée plus tard.', model: 'local', local: true, providerError: true });
