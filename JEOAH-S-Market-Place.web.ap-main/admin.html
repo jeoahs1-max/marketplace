@@ -560,6 +560,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                             <label class="block font-bold text-slate-700">Objectif de la pub :
                                 <select id="ney-ad-target" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
+                                    <option value="Campagne Spéciale Décembre & Fêtes — Objectif 100 000 inscrits sur JEOAH'S Market Place (achats, cadeaux et ventes sécurisées)">🎄 Spécial Décembre &amp; Fêtes (Objectif 100 000 inscrits)</option>
                                     <option value="Lancement officiel de JEOAH'S Market Place (Vendeurs, Affiliés et Acheteurs)">Lancement Global (Tous)</option>
                                     <option value="Recrutement de nouveaux Vendeurs sur JEOAH'S Market Place">Attirer des Vendeurs</option>
                                     <option value="Recrutement de nouveaux Affiliés (Amazon, AliExpress, Shein) sur JEOAH'S Market Place">Attirer des Affiliés</option>
@@ -577,10 +578,15 @@
                             <label class="block font-bold text-slate-700">Réseau cible (1 pub = 1 réseau) :
                                 <select id="ney-ad-platform" class="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900">
                                     <option value="Facebook">Facebook (Page officielle — Prêt)</option>
-                                    <option value="LinkedIn">LinkedIn (Texte + Lien)</option>
-                                    <option value="YouTube">YouTube (Vidéo uniquement — Prêt)</option>
-                                    <option value="X">X (Twitter)</option>
-                                    <option value="Telegram">Telegram</option>
+                                    <option value="LinkedIn">LinkedIn (Connecté — Prêt)</option>
+                                    <option value="X">X / Twitter (Connecté — Prêt)</option>
+                                    <option value="Threads">Threads (Connecté — Prêt)</option>
+                                    <option value="Pinterest">Pinterest (Image URL requise — Prêt)</option>
+                                    <option value="Instagram">Instagram Reels (Vidéo MP4 — Prêt)</option>
+                                    <option value="TikTok">TikTok (Connecté — Prêt)</option>
+                                    <option value="YouTube">YouTube (Vidéo MP4 — Prêt)</option>
+                                    <option value="GoogleAds">🔍 Google Ads (Pack Titres + Descriptions + Mots-clés — Ney)</option>
+                                    <option value="GoogleBusiness">📍 Google Business Profile (Post officiel Gratuit — Ney)</option>
                                 </select>
                             </label>
                         </div>
@@ -1538,8 +1544,17 @@ Réponds STRICTEMENT dans la langue demandée.`;
                 let token = '';
                 try { token = await window.getNeyAdminToken(); } catch (_) {}
                 const prompt = isRefine
-                    ? `Voici le brouillon actuel de la publicité officielle pour JEOAH'S Market Place (${platform}) :\n"${currentDraft}"\n\nConsignes de modification de la CEO : ${feedback || 'Propose une nouvelle version plus originale, plus percutante et plus élégante.'}\n\nRéécris entièrement la publicité en appliquant strictement ses consignes (objectif : ${target}, lien : https://www.jeoahs.com). Donne uniquement le nouveau texte final prêt à publier avec 3 à 5 hashtags, sans guillemets ni commentaire.`
-                    : `Rédige une publicité officielle courte, chaleureuse et prête à publier sur ${platform} pour le site JEOAH'S Market Place (https://www.jeoahs.com). Objectif : ${target}. Donne uniquement le texte final prêt à publier avec 3 à 5 hashtags pertinents, sans guillemets ni explication autour.`;
+                    ? `Voici le brouillon actuel de la publicité officielle pour JEOAH'S Market Place (${platform}) :\n"${currentDraft}"\n\nConsignes de modification de la CEO : ${feedback || 'Propose une nouvelle version plus originale, plus percutante et plus élégante.'}\n\nRéécris entièrement la publicité en appliquant strictement ses consignes (objectif : ${target}, lien : https://www.jeoahs.com). Donne uniquement le nouveau texte final prêt à publier, sans guillemets ni commentaire.`
+                    : platform === 'GoogleAds'
+                        ? `Prépare un PACK COMPLET GOOGLE ADS officiel pour le site JEOAH'S Market Place (https://www.jeoahs.com) — Objectif : ${target}.
+Respecte STRICTEMENT les limites de Google Ads (sans astérisques ni markdown) :
+1. 5 TITRES COURTS (maximum 30 caractères chacun, très percutants pour décembre)
+2. 4 DESCRIPTIONS (maximum 90 caractères chacune, rassurantes : paiement sécurisé en séquestre, vendeurs, affiliés, acheteurs)
+3. 12 MOTS-CLÉS RENTABLES (séparés par des virgules, très recherchés en décembre).
+Réponds STRICTEMENT dans la langue demandée.`
+                        : platform === 'GoogleBusiness'
+                            ? `Rédige une publication officielle Google Business Profile (Google Post) chaleureuse et très professionnelle pour JEOAH'S Market Place LLC (https://www.jeoahs.com). Objectif : ${target}. Inclus un appel à l'action clair vers www.jeoahs.com, sans astérisques ni markdown.`
+                            : `Rédige une publicité officielle courte, chaleureuse et prête à publier sur ${platform} pour le site JEOAH'S Market Place (https://www.jeoahs.com). Objectif : ${target}. Donne uniquement le texte final prêt à publier avec 3 à 5 hashtags pertinents, sans guillemets ni explication autour.`;
                 const resp = await fetch('/api/ney-admin', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -1569,15 +1584,30 @@ Réponds STRICTEMENT dans la langue demandée.`;
             const caption = (document.getElementById('ney-ad-caption')?.value || '').trim();
             const targetPlatform = document.getElementById('ney-ad-platform')?.value || 'Facebook';
             const productUrl = (document.getElementById('ney-ad-url')?.value || 'https://www.jeoahs.com').trim();
-            const mediaUrl = (document.getElementById('ney-ad-media')?.value || '').trim();
-            const isVideo = targetPlatform === 'YouTube';
+            const rawMediaUrl = (document.getElementById('ney-ad-media')?.value || '').trim();
+            const mediaUrl = (!rawMediaUrl && targetPlatform === 'Pinterest')
+                ? 'https://www.jeoahs.com/public/assets/ney-avatar-live.jpg'
+                : rawMediaUrl;
+            const isVideo = targetPlatform === 'YouTube' || targetPlatform === 'Instagram';
 
             if (!caption) {
                 if (statusEl) { statusEl.className = 'text-xs font-bold text-amber-700'; statusEl.textContent = 'Demandez d’abord à Ney de préparer la pub (ou écrivez votre texte).'; }
                 return;
             }
+            if (targetPlatform === 'GoogleAds' || targetPlatform === 'GoogleBusiness') {
+                try { await navigator.clipboard.writeText(caption); } catch (_) {}
+                const googleUrl = targetPlatform === 'GoogleAds' ? 'https://ads.google.com' : 'https://business.google.com';
+                window.open(googleUrl, '_blank', 'noopener');
+                if (statusEl) {
+                    statusEl.className = 'text-xs font-bold text-emerald-700';
+                    statusEl.textContent = targetPlatform === 'GoogleAds'
+                        ? '✅ Pack Google Ads validé et copié ! Collez-le dans l’onglet Google Ads qui vient de s’ouvrir (Ney ne dépense jamais votre budget sans vous).'
+                        : '✅ Post Google Business validé et copié ! Collez-le dans votre fiche Google Business Profile qui vient de s’ouvrir.';
+                }
+                return;
+            }
             if (isVideo && !mediaUrl) {
-                if (statusEl) { statusEl.className = 'text-xs font-bold text-amber-700'; statusEl.textContent = 'Pour YouTube, ajoutez le lien direct de votre vidéo MP4 dans le champ média.'; }
+                if (statusEl) { statusEl.className = 'text-xs font-bold text-amber-700'; statusEl.textContent = `Pour ${targetPlatform}, ajoutez le lien direct de votre vidéo MP4 dans le champ média.`; }
                 return;
             }
             if (btn) btn.disabled = true;
