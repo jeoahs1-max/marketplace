@@ -3,22 +3,114 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>À propos - JEOAH'S</title>
+    <title>À propos / About — JEOAH'S Market Place LLC</title>
+    <meta name="description" content="Découvrez JEOAH'S Market Place LLC : la place de marché sécurisée avec séquestre et copilote IA qui connecte vendeurs, affiliés et acheteurs en Haïti, dans les Caraïbes et à l'international.">
+    <link rel="icon" href="/public/assets/logo.png" type="image/png">
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900">
-    <main class="mx-auto max-w-3xl px-5 py-12">
-        <a href="/index.html" class="font-bold text-indigo-700">JEOAH'S Market Place</a>
-        <h1 class="mt-6 text-4xl font-extrabold">Notre mission : connecter et simplifier</h1>
-        <p class="mt-3 text-slate-600">Chez JEOAH'S, nous croyons en la puissance de la connexion. Notre objectif est de créer l'écosystème le plus simple et le plus puissant pour les entrepreneurs du web.</p>
-        <section class="mt-8 space-y-4 text-slate-700 leading-relaxed">
-            <p>JEOAH'S est né d'un constat simple : les outils pour vendre en ligne, promouvoir des produits ou simplement faire des achats de confiance sont dispersés, complexes et souvent coûteux. Nous avons voulu créer une solution unique qui rassemble tout le monde : les créateurs de produits, ceux qui ont une audience, et ceux qui cherchent des produits de qualité.</p>
-            <p>Notre plateforme est conçue pour être intuitive, flexible et puissante. Que vous soyez un vendeur qui lance sa première boutique, un affilié cherchant à monétiser son contenu, ou un acheteur en quête de découvertes, JEOAH'S vous offre les outils pour réussir, sans la complexité technique.</p>
-            <p>Nous sommes plus qu'une simple technologie. Nous sommes une communauté. En rejoignant JEOAH'S, vous entrez dans un réseau d'entraide où la croissance de chacun profite à tous. Bienvenue dans l'aventure.</p>
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="mx-auto max-w-5xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <a href="/index.html" class="flex items-center gap-2.5 font-extrabold text-indigo-800">
+                <img src="/public/assets/logo.png" alt="JEOAH'S Market Place" class="w-9 h-9 rounded-xl object-cover border border-purple-200">
+                <span>JEOAH'S Market Place</span>
+            </a>
+            <div class="flex items-center gap-2 text-xs font-bold">
+                <button type="button" id="btn-lang-fr" onclick="setAboutLang('fr')" class="px-3 py-1.5 rounded-full bg-indigo-700 text-white shadow-sm">🇫🇷 Français</button>
+                <button type="button" id="btn-lang-en" onclick="setAboutLang('en')" class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50">🇺🇸 English</button>
+                <a href="/showcase.html" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-purple-700 hover:bg-purple-800 text-white">
+                    <i class="fas fa-gem"></i> <span data-fr="Vitrine Centrale" data-en="Central Showcase">Vitrine Centrale</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-5xl px-5 py-10 space-y-10">
+        <!-- Hero Executive Banner -->
+        <section class="rounded-3xl bg-gradient-to-br from-[#240747] via-[#4c0d73] to-[#1e1b4b] text-white p-8 sm:p-10 shadow-xl grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div class="md:col-span-7 space-y-4">
+                <span class="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider bg-white/15 border border-white/25 px-3 py-1 rounded-full text-amber-300">
+                    <i class="fas fa-shield-check"></i> JEOAH'S Market Place LLC • Wyoming, USA
+                </span>
+                <h1 class="text-3xl sm:text-4xl font-black leading-tight" data-fr="Notre mission : acheter local, vendre global en toute confiance." data-en="Our mission: Buy local, sell global with complete trust.">
+                    Notre mission : acheter local, vendre global en toute confiance.
+                </h1>
+                <p class="text-sm sm:text-base text-purple-100 leading-relaxed" data-fr="JEOAH'S Market Place est une place de marché e-commerce et d'affiliation propulsée par l'intelligence artificielle, conçue pour éliminer les barrières de confiance et ouvrir le commerce mondial aux entrepreneurs d'Haïti, des Caraïbes et de la diaspora." data-en="JEOAH'S Market Place is an AI-powered e-commerce and affiliate marketplace built to remove trust barriers and unlock global commerce for entrepreneurs in Haiti, the Caribbean, and worldwide.">
+                    JEOAH'S Market Place est une place de marché e-commerce et d'affiliation propulsée par l'intelligence artificielle, conçue pour éliminer les barrières de confiance et ouvrir le commerce mondial aux entrepreneurs d'Haïti, des Caraïbes et de la diaspora.
+                </p>
+                <div class="flex flex-wrap gap-3 pt-2">
+                    <a href="/public/auth.html" class="px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-extrabold shadow" data-fr="Rejoindre JEOAH'S" data-en="Join JEOAH'S">Rejoindre JEOAH'S</a>
+                    <a href="/showcase.html" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-bold" data-fr="Explorer la Vitrine" data-en="Explore Showcase">Explorer la Vitrine</a>
+                </div>
+            </div>
+            <div class="md:col-span-5 flex justify-center">
+                <img src="/public/assets/ney-avatar-live.jpg" alt="JEOAH'S Market Place — Leadership & Ambassadrice" class="w-full max-w-sm rounded-2xl shadow-2xl border-2 border-white/25 object-cover aspect-video">
+            </div>
         </section>
-        <div class="mt-8 flex flex-wrap gap-3"><a href="/public/auth.html" class="rounded-md bg-indigo-700 px-4 py-2.5 font-bold text-white">Rejoindre JEOAH'S</a><a href="/faq.html" class="rounded-md border border-slate-300 px-4 py-2.5 font-bold">Voir la FAQ</a></div>
-        <nav class="mt-10 flex items-center justify-between border-t border-slate-200 pt-6 text-sm font-semibold"><a href="/avis.html" class="text-indigo-700 hover:underline">← Avis</a><a href="/contact.html" class="text-indigo-700 hover:underline">Contact →</a></nav>
+
+        <!-- 3 Pillars -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-2.5">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fas fa-lock"></i></div>
+                <h2 class="font-extrabold text-lg text-slate-900" data-fr="Protection Séquestre (Acheteurs)" data-en="Escrow Protection (Buyers)">Protection Séquestre (Acheteurs)</h2>
+                <p class="text-sm text-slate-600 leading-relaxed" data-fr="Les fonds sont protégés en séquestre jusqu'à la confirmation officielle de livraison par l'acheteur. Des échanges sécurisés et des frais transparents de 3 %." data-en="Funds are held securely in escrow until the buyer formally confirms delivery. Protected buyer-vendor chat and transparent 3% service fees.">
+                    Les fonds sont protégés en séquestre jusqu'à la confirmation officielle de livraison par l'acheteur. Des échanges sécurisés et des frais transparents de 3 %.
+                </p>
+            </article>
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-2.5">
+                <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg"><i class="fas fa-wand-magic-sparkles"></i></div>
+                <h2 class="font-extrabold text-lg text-slate-900" data-fr="Copilote IA JEOAH (Vendeurs)" data-en="AI Copilot JEOAH (Vendors)">Copilote IA JEOAH (Vendeurs)</h2>
+                <p class="text-sm text-slate-600 leading-relaxed" data-fr="Chaque vendeur dispose d'une vitrine professionnelle et d'un assistant IA qui sublime ses photos, crée ses vidéos publicitaires et publie sur 8 réseaux sociaux." data-en="Every vendor gets a dedicated online storefront plus an AI copilot that enhances product photos, produces ad videos, and publishes across 8 social channels.">
+                    Chaque vendeur dispose d'une vitrine professionnelle et d'un assistant IA qui sublime ses photos, crée ses vidéos publicitaires et publie sur 8 réseaux sociaux.
+                </p>
+            </article>
+            <article class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-2.5">
+                <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg"><i class="fas fa-globe"></i></div>
+                <h2 class="font-extrabold text-lg text-slate-900" data-fr="Affiliation & Paiements Hybrides" data-en="Affiliates & Hybrid Payouts">Affiliation &amp; Paiements Hybrides</h2>
+                <p class="text-sm text-slate-600 leading-relaxed" data-fr="Les affiliés monétisent Amazon, AliExpress et Shein sans stock, avec des paiements locaux (MonCash, NatCash) et internationaux (Payoneer, Wise)." data-en="Affiliates monetize Amazon, AliExpress, and Shein with zero inventory, backed by both local mobile money (MonCash, NatCash) and global payouts (Payoneer, Wise).">
+                    Les affiliés monétisent Amazon, AliExpress et Shein sans stock, avec des paiements locaux (MonCash, NatCash) et internationaux (Payoneer, Wise).
+                </p>
+            </article>
+        </section>
+
+        <!-- Official Legal & Domains Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div class="space-y-1.5">
+                <h2 class="font-extrabold text-lg text-slate-900" data-fr="Entité Officielle & Domaines" data-en="Official Entity & Domains">Entité Officielle &amp; Domaines</h2>
+                <p class="text-sm text-slate-600"><strong>JEOAH'S Market Place LLC</strong> — Registered in Wyoming, United States</p>
+                <p class="text-xs text-slate-500">
+                    <span data-fr="Domaines officiels :" data-en="Official domains:">Domaines officiels :</span>
+                    <a href="https://www.jeoahs.com" class="text-indigo-700 font-bold hover:underline">www.jeoahs.com</a> •
+                    <a href="https://www.jeoahsmarketplace.com" class="text-indigo-700 font-bold hover:underline">www.jeoahsmarketplace.com</a>
+                </p>
+                <p class="text-xs text-slate-500">
+                    Support : <a href="mailto:support@jeoahs.com" class="text-indigo-700 font-semibold hover:underline">support@jeoahs.com</a> •
+                    Info &amp; Partenariats : <a href="mailto:info@jeoahsmarketplace.com" class="text-purple-700 font-semibold hover:underline">info@jeoahsmarketplace.com</a>
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2.5 shrink-0">
+                <a href="/faq.html" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50" data-fr="Voir la FAQ" data-en="View FAQ">Voir la FAQ</a>
+                <a href="/contact.html" class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold" data-fr="Nous contacter" data-en="Contact Us">Nous contacter</a>
+            </div>
+        </section>
     </main>
+
+    <script>
+        function setAboutLang(lang) {
+            document.documentElement.lang = lang;
+            document.querySelectorAll('[data-fr][data-en]').forEach(el => {
+                el.textContent = lang === 'en' ? el.getAttribute('data-en') : el.getAttribute('data-fr');
+            });
+            const frBtn = document.getElementById('btn-lang-fr');
+            const enBtn = document.getElementById('btn-lang-en');
+            if (frBtn && enBtn) {
+                frBtn.className = lang === 'fr' ? 'px-3 py-1.5 rounded-full bg-indigo-700 text-white shadow-sm' : 'px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50';
+                enBtn.className = lang === 'en' ? 'px-3 py-1.5 rounded-full bg-indigo-700 text-white shadow-sm' : 'px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 hover:bg-indigo-50';
+            }
+        }
+        if ((navigator.language || '').toLowerCase().startsWith('en')) setAboutLang('en');
+    </script>
     <script src="/public/jeoah-loader.js" defer></script>
 </body>
 </html>
