@@ -48,6 +48,27 @@ function pickSmartPlatform({ isVideo, caption, storeName, userEmail, quotaIndex 
   return pool[idx];
 }
 
+// Quotas mensuels stricts par forfait (verrou serveur anti-triche)
+const UNLIMITED_EMAILS = new Set(['jeoahs1@gmail.com', 'jjeanlouis96@gmail.com']);
+const PLAN_QUOTAS = {
+  starter: { text: 4, video: 2 },
+  pro: { text: 10, video: 5 },
+  premium: { text: 20, video: 10 },
+  annual: { text: 30, video: 15 },
+  annuel: { text: 30, video: 15 },
+  tester: { text: 30, video: 15 },
+  testeur: { text: 30, video: 15 }
+};
+const COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes d'espacement anti-spam par utilisateur régulier
+
+function resolvePlanLimits(rawPlan) {
+  const key = String(rawPlan || 'starter').toLowerCase().trim();
+  for (const [k, v] of Object.entries(PLAN_QUOTAS)) {
+    if (key.includes(k)) return { name: k, ...v };
+  }
+  return { name: 'starter', ...PLAN_QUOTAS.starter };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
@@ -60,6 +81,49 @@ module.exports = async (req, res) => {
   const quotaIndex = Math.max(0, Number(body.quotaIndex || 0));
   const notificationChannel = String(body.notificationChannel || 'dashboard');
   const userEmail = String(body.userEmail || '').trim().toLowerCase().slice(0, 100);
+  const isPrivileged = body.role === 'admin' || UNLIMITED_EMAILS.has(userEmail);
+
+  // VERROU ANTI-TRICHE & ANTI-SPAM CÔTÉ SERVEUR (Firebase)
+  const monthKey = new Date().toISOString().slice(0, 7); // YYYY-MM
+  let quotaDocRef = null;
+  let currentQuotaData = { textCount: 0, videoCount: 0, lastPublishedAt: 0 };
+  if (admin.apps.length && userEmail && !isPrivileged) {
+    try {
+      const emailKey = userEmail.replace(/[^a-z0-9@._-]/g, '');
+      const userSnap = await admin.firestore().collection('user_sync_by_email').doc(emailKey).get();
+      const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+      const planLimits = resolvePlanLimits(userData.plan || userData.subscriptionPlan || body.plan);
+
+      quotaDocRef = admin.firestore().collection('social_quotas').doc(`${emailKey}_${monthKey}`);
+      const qSnap = await quotaDocRef.get();
+      if (qSnap.exists) currentQuotaData = { ...currentQuotaData, ...(qSnap.data() || {}) };
+
+      const used = isVideo ? Number(currentQuotaData.videoCount || 0) : Number(currentQuotaData.textCount || 0);
+      const maxAllowed = isVideo ? planLimits.video : planLimits.text;
+      if (used >= maxAllowed) {
+        return res.status(200).json({
+          ok: false,
+          dispatched: false,
+          quotaExceeded: true,
+          error: `🔒 Quota mensuel atteint (${used}/${maxAllowed} ${isVideo ? 'vidéos' : 'textes'} pour le plan ${planLimits.name.toUpperCase()}). Passez au plan supérieur pour débloquer plus de publications automatiques.`
+        });
+      }
+
+      const lastTs = Number(currentQuotaData.lastPublishedAt || 0);
+      const elapsed = Date.now() - lastTs;
+      if (lastTs > 0 && elapsed < COOLDOWN_MS) {
+        const waitMin = Math.ceil((COOLDOWN_MS - elapsed) / 60000);
+        return res.status(200).json({
+          ok: false,
+          dispatched: false,
+          cooldownActive: true,
+          error: `⏱️ Protection anti-encombrement JEOAH : patientez encore ${waitMin} minute(s) avant votre prochaine publication automatique afin de préserver la portée de vos annonces.`
+        });
+      }
+    } catch (qErr) {
+      console.warn('social-publish quota check warning:', qErr.message);
+    }
+  }
   // JEOAH choisit STRICTEMENT 1 seul réseau cible par publication (ne jamais brûler plusieurs quotas ni encombrer un seul réseau !)
   const targetPlatform = String(
     body.targetPlatform ||
@@ -125,6 +189,19 @@ module.exports = async (req, res) => {
         targetPlatform,
         error: `Le webhook Make.com a répondu avec le statut ${resp.status}. Vérifiez que le scénario Make est bien activé (ON).`
       });
+    }
+    if (quotaDocRef) {
+      try {
+        await quotaDocRef.set({
+          userEmail,
+          month: monthKey,
+          textCount: admin.firestore.FieldValue.increment(isVideo ? 0 : 1),
+          videoCount: admin.firestore.FieldValue.increment(isVideo ? 1 : 0),
+          lastPublishedAt: Date.now(),
+          lastPlatform: targetPlatform,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (_) {}
     }
     const okMsg = `✅ JEOAH a publié votre annonce sur ${targetPlatform} uniquement (1 quota utilisé) et a envoyé votre notification via : ${notificationChannel.toUpperCase()}.`;
     await logDashboardNotif(okMsg);
