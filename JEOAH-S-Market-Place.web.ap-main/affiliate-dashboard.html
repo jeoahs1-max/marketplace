@@ -609,6 +609,7 @@
             pendingGeneratedProduct.offers[idx].enabled = Boolean(checked);
         };
 
+        const offerMetaTimers = {};
         window.updatePendingOfferField = function (idx, field, val) {
             if (!pendingGeneratedProduct || !pendingGeneratedProduct.offers?.[idx]) return;
             const trimmed = String(val || '').trim();
@@ -617,6 +618,40 @@
                 pendingGeneratedProduct.offers[idx].enabled = true;
                 const chk = document.getElementById(`pending-offer-chk-${idx}`);
                 if (chk) chk.checked = true;
+                if (field === 'url' && /^https?:\/\//i.test(trimmed)) {
+                    clearTimeout(offerMetaTimers[idx]);
+                    offerMetaTimers[idx] = setTimeout(async () => {
+                        const matchBox = document.getElementById(`pending-offer-api-match-${idx}`);
+                        if (matchBox) {
+                            matchBox.classList.remove('hidden');
+                            matchBox.innerHTML = `<span class="text-indigo-700"><i class="fas fa-spinner fa-spin mr-1"></i> JEOAH récupère la vraie photo, le titre et le prix de ce lien ${pendingGeneratedProduct.offers[idx].platform}...</span>`;
+                        }
+                        try {
+                            const r = await fetch('/api/product-metadata.js', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ url: trimmed })
+                            });
+                            const m = await r.json().catch(() => ({}));
+                            const off = pendingGeneratedProduct?.offers?.[idx];
+                            if (!off) return;
+                            if (m.image) off.imageUrl = m.image;
+                            if (m.name) off.title = m.name;
+                            if (m.price) {
+                                off.price = m.price;
+                                const pInp = document.getElementById(`pending-offer-price-${idx}`);
+                                if (pInp && !pInp.value.trim()) pInp.value = m.price;
+                            }
+                            if (matchBox) {
+                                if (m.image || m.name || m.price) {
+                                    matchBox.innerHTML = `${m.image ? `<img src="${m.image}" alt="" class="w-11 h-11 rounded-lg object-cover border border-emerald-200 bg-white shrink-0">` : ''}<div class="min-w-0"><strong class="text-emerald-700">✅ Lien ${off.platform} lu (${off.price || 'prix à compléter'}) :</strong><span class="block text-slate-700 truncate">${String(off.title || off.platform).replace(/</g, '&lt;')}</span></div>`;
+                                } else {
+                                    matchBox.innerHTML = `<span class="text-amber-700">ℹ️ Lien ${off.platform} enregistré — indiquez le prix exact dans la case ci-dessus pour l'afficher sur la vitrine.</span>`;
+                                }
+                            }
+                        } catch (_) {}
+                    }, 450);
+                }
             }
         };
 

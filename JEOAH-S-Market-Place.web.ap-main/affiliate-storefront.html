@@ -680,9 +680,9 @@
                             ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
                         </div>
                         <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
-                            <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
+                            <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
                         </div>
-                        <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(prod.name)}</p>
+                        <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(offer.title || prod.name)}</p>
                         <p class="text-sm font-black text-purple-800 mt-1">${esc(offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›')}</p>
                     </div>
                     <a href="${esc(offer.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
