@@ -99,25 +99,30 @@ async function scrapeAliExpressItemPage(id, debug = {}) {
 }
 
 async function fetchAliExpressProductDetail(productId, debug = {}) {
-  const appKey = process.env.ALIEXPRESS_APP_KEY;
-  const appSecret = process.env.ALIEXPRESS_APP_SECRET;
+  const appKey = String(process.env.ALIEXPRESS_APP_KEY || '').trim();
+  const appSecret = String(process.env.ALIEXPRESS_APP_SECRET || '').trim();
   if (!appKey || !appSecret || !productId) return null;
   try {
     const params = {
       app_key: appKey,
+      format: 'json',
       method: 'aliexpress.affiliate.productdetail.get',
-      sign_method: 'sha256',
-      timestamp: String(Date.now()),
       product_ids: String(productId),
+      sign_method: 'sha256',
       target_currency: 'USD',
       target_language: 'FR',
-      tracking_id: 'default'
+      timestamp: String(Date.now()),
+      tracking_id: 'default',
+      v: '2.0'
     };
     params.sign = signAliExpress(params, appSecret);
-    const qs = new URLSearchParams(params).toString();
-    const resp = await fetch(`https://api-sg.aliexpress.com/sync?${qs}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+    const resp = await fetch('https://api-sg.aliexpress.com/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8',
+        Accept: 'application/json'
+      },
+      body: new URLSearchParams(params).toString(),
       timeout: 8000
     });
     const data = await resp.json().catch(() => null);

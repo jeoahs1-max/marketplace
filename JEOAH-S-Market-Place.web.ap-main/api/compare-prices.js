@@ -13,8 +13,8 @@ function signAliExpress(params, appSecret) {
 }
 
 async function queryAliExpressLive(keywords, trackingId = 'default') {
-  const appKey = process.env.ALIEXPRESS_APP_KEY;
-  const appSecret = process.env.ALIEXPRESS_APP_SECRET;
+  const appKey = String(process.env.ALIEXPRESS_APP_KEY || '').trim();
+  const appSecret = String(process.env.ALIEXPRESS_APP_SECRET || '').trim();
   if (!appKey || !appSecret) return null;
 
   const cleanKeywords = String(keywords || '')
@@ -27,23 +27,28 @@ async function queryAliExpressLive(keywords, trackingId = 'default') {
 
   const params = {
     app_key: appKey,
-    method: 'aliexpress.affiliate.product.query',
-    sign_method: 'sha256',
-    timestamp: String(Date.now()),
+    format: 'json',
     keywords: cleanKeywords,
-    target_currency: 'USD',
-    target_language: 'FR',
-    tracking_id: trackingId || 'default',
+    method: 'aliexpress.affiliate.product.query',
     page_no: '1',
     page_size: '5',
-    sort: 'LAST_VOLUME_DESC'
+    sign_method: 'sha256',
+    sort: 'LAST_VOLUME_DESC',
+    target_currency: 'USD',
+    target_language: 'FR',
+    timestamp: String(Date.now()),
+    tracking_id: trackingId || 'default',
+    v: '2.0'
   };
   params.sign = signAliExpress(params, appSecret);
 
-  const qs = new URLSearchParams(params).toString();
-  const resp = await fetch(`https://api-sg.aliexpress.com/sync?${qs}`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' }
+  const resp = await fetch('https://api-sg.aliexpress.com/sync', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8',
+      Accept: 'application/json'
+    },
+    body: new URLSearchParams(params).toString()
   });
   const data = await resp.json().catch(() => null);
   const products =
