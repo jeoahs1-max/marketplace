@@ -4,51 +4,79 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FAQ et aide - JEOAH'S</title>
+    <title>FAQ et Aide — JEOAH'S Market Place</title>
+    <meta name="description" content="Toutes les réponses sur JEOAH'S Market Place : comptes acheteur/vendeur/affilié, paiement sécurisé, code PIN de livraison, frais 3 %, MonCash, NatCash, Payoneer et copilote IA JEOAH.">
+    <link rel="icon" href="/public/assets/logo.png" type="image/png">
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 
 <body class="min-h-screen bg-slate-50 text-slate-900">
-    <main class="mx-auto max-w-3xl px-5 py-12">
-        <div class="flex items-center justify-between">
-            <a href="/index.html" class="font-bold text-indigo-700">JEOAH'S Market Place</a>
-            <select id="site-lang-select" onchange="window.setSiteLanguage ? window.setSiteLanguage(this.value) : (localStorage.setItem('jeoahs-lang', this.value), window.dispatchEvent(new CustomEvent('jeoahs-lang-changed', {detail:{lang:this.value}})))"
-                style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;background:#fff;font-weight:700;color:#1e293b;cursor:pointer">
-                <option value="fr">🇫🇷 FR</option>
-                <option value="ht">🇭🇹 HT</option>
-                <option value="en">🇺🇸 EN</option>
-                <option value="es">🇪🇸 ES</option>
-                <option value="zh">🇨🇳 中文</option>
-            </select>
+    <main class="mx-auto max-w-4xl px-5 py-12">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+            <a href="/index.html" class="flex items-center gap-2 font-extrabold text-indigo-700">
+                <img src="/public/assets/logo.png" alt="JEOAH'S" class="w-8 h-8 rounded-lg object-cover border border-purple-200">
+                <span>JEOAH'S Market Place</span>
+            </a>
+            <div class="flex items-center gap-2">
+                <a href="/showcase.html" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-800 text-xs font-bold hover:bg-purple-100">Vitrine</a>
+                <a href="/plans.html" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 text-xs font-bold hover:bg-indigo-100">Plans &amp; Tarifs</a>
+                <select id="site-lang-select" onchange="window.setSiteLanguage ? window.setSiteLanguage(this.value) : (localStorage.setItem('jeoahs-lang', this.value), window.dispatchEvent(new CustomEvent('jeoahs-lang-changed', {detail:{lang:this.value}})))"
+                    style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;background:#fff;font-weight:700;color:#1e293b;cursor:pointer">
+                    <option value="fr">🇫🇷 FR</option>
+                    <option value="ht">🇭🇹 HT</option>
+                    <option value="en">🇺🇸 EN</option>
+                    <option value="es">🇪🇸 ES</option>
+                    <option value="zh">🇨🇳 中文</option>
+                </select>
+            </div>
         </div>
-        <h1 class="mt-6 text-4xl font-extrabold">FAQ et aide</h1>
-        <p class="mt-3 text-slate-600">Trouvez rapidement les réponses concernant votre compte, votre vitrine et vos
-            commandes.</p>
-        <section class="mt-8 space-y-4">
-            <details class="rounded-lg border border-slate-200 bg-white p-5" open>
-                <summary class="cursor-pointer font-bold">Comment retrouver mon espace ?</summary>
-                <p class="mt-3 text-sm text-slate-600">Connectez-vous avec l’adresse e-mail complète associée à votre
-                    compte. Votre rôle vous redirigera vers l’espace correspondant.</p>
+
+        <h1 class="mt-7 text-3xl sm:text-4xl font-black text-slate-900">FAQ &amp; Centre d'aide</h1>
+        <p class="mt-2 text-slate-600 text-sm sm:text-base">Réponses claires et transparentes sur votre compte, la sécurité des commandes, les paiements et le copilote IA JEOAH.</p>
+
+        <section class="mt-8 space-y-3.5">
+            <details class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" open>
+                <summary class="cursor-pointer font-bold text-slate-900">1. Comment créer mon compte Acheteur, Vendeur ou Affilié ?</summary>
+                <p class="mt-3 text-sm text-slate-600 leading-relaxed">Rendez-vous sur la page <a href="/public/auth.html" class="text-indigo-700 font-semibold underline">Connexion / Inscription</a>, saisissez votre adresse e-mail et choisissez votre rôle. Un même e-mail peut disposer d'un espace Vendeur et d'un espace Affilié distincts, synchronisés dans le cloud sur téléphone et ordinateur.</p>
             </details>
-            <details class="rounded-lg border border-slate-200 bg-white p-5">
-                <summary class="cursor-pointer font-bold">Comment devenir vendeur ou affilié ?</summary>
-                <p class="mt-3 text-sm text-slate-600">Ouvrez votre compte, choisissez votre rôle, puis suivez les
-                    étapes de configuration affichées.</p>
+
+            <details class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <summary class="cursor-pointer font-bold text-slate-900">2. Comment fonctionne la protection de commande et le code PIN de livraison ?</summary>
+                <p class="mt-3 text-sm text-slate-600 leading-relaxed">Les vendeurs ne reçoivent jamais l'argent directement de l'acheteur avant livraison. Une fois le paiement vérifié, la commande est suivie dans la messagerie sécurisée (<a href="/messages.html" class="text-indigo-700 font-semibold underline">Messages</a>) avec un Bon de Livraison et un <strong>code PIN à 4 chiffres</strong>. Le retrait du vendeur n'est validé par l'administration qu'après confirmation formelle de réception par l'acheteur.</p>
             </details>
-            <details class="rounded-lg border border-slate-200 bg-white p-5">
-                <summary class="cursor-pointer font-bold">Comment fonctionne le parrainage ?</summary>
-                <p class="mt-3 text-sm text-slate-600">Chaque compte reçoit un code et un lien de partage uniques. Les
-                    produits affiliés redirigent l’acheteur vers la plateforme d’origine.</p>
+
+            <details class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <summary class="cursor-pointer font-bold text-slate-900">3. À quoi correspondent les frais de service de 3 % ?</summary>
+                <p class="mt-3 text-sm text-slate-600 leading-relaxed">Des frais de service transparents de <strong>3 %</strong> (à la charge de l'acheteur) couvrent la sécurisation des commandes, le suivi de livraison, la messagerie protégée et l'assistance client. Aucun frais caché n'est ajouté.</p>
             </details>
-            <details class="rounded-lg border border-slate-200 bg-white p-5">
-                <summary class="cursor-pointer font-bold">Les paiements et retraits sont-ils actifs ?</summary>
-                <p class="mt-3 text-sm text-slate-600">Les tests utilisent un environnement contrôlé. Aucun retrait ne
-                    peut être payé sans validation humaine de l’administrateur.</p>
+
+            <details class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <summary class="cursor-pointer font-bold text-slate-900">4. Quels moyens de paiement et de retrait sont acceptés ?</summary>
+                <p class="mt-3 text-sm text-slate-600 leading-relaxed">JEOAH'S Market Place LLC relie les paiements locaux et internationaux : <strong>MonCash, NatCash, Payoneer, Wise et Fygaro</strong>. Les retraits vendeurs font l'objet d'un audit interne par Ney puis d'une validation humaine de l'Administratrice. Les éventuels frais d'opérateur ou de maison de transfert dépendent exclusivement de l'opérateur choisi.</p>
+            </details>
+
+            <details class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <summary class="cursor-pointer font-bold text-slate-900">5. Comment les vendeurs internationaux et les acheteurs en Haïti / diaspora travaillent-ils ensemble ?</summary>
+                <p class="mt-3 text-sm text-slate-600 leading-relaxed">Un client de la diaspora (États-Unis, Canada, France) peut acheter sur la boutique d'un vendeur local en Haïti pour faire livrer un proche sur place, et inversement les acheteurs locaux accèdent aux meilleures offres internationales (Amazon, AliExpress, Shein) via nos affiliés vérifiés et notre comparateur de prix en direct.</p>
+            </details>
+
+            <details class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <summary class="cursor-pointer font-bold text-slate-900">6. Comment fonctionnent les quotas de publicité IA de JEOAH ?</summary>
+                <p class="mt-3 text-sm text-slate-600 leading-relaxed">Chaque abonnement inclut un quota mensuel transparent vérifié côté serveur : <strong>Starter</strong> ($9.99/sem. : 4 textes / 2 vidéos), <strong>Pro</strong> ($19.99/mois : 10 textes / 5 vidéos), <strong>Premium</strong> ($55/90j : 20 textes / 10 vidéos), <strong>Annuel</strong> ($99/an : 30 textes / 15 vidéos). Rien n'est jamais publié sur les réseaux sociaux sans votre accord préalable.</p>
+            </details>
+
+            <details class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                <summary class="cursor-pointer font-bold text-slate-900">7. Comment contacter l'équipe officielle JEOAH'S Market Place LLC ?</summary>
+                <p class="mt-3 text-sm text-slate-600 leading-relaxed">Pour le support technique ou une commande : <a href="mailto:support@jeoahs.com" class="text-indigo-700 font-semibold underline">support@jeoahs.com</a>. Pour les partenariats et informations générales : <a href="mailto:info@jeoahsmarketplace.com" class="text-purple-700 font-semibold underline">info@jeoahsmarketplace.com</a>. Vous pouvez aussi discuter en direct avec Ney sur la page <a href="/contact.html" class="text-indigo-700 font-semibold underline">Contact</a>.</p>
             </details>
         </section>
-        <div class="mt-8 flex flex-wrap gap-3"><a href="/public/auth.html"
-                class="rounded-md bg-indigo-700 px-4 py-2.5 font-bold text-white">Connexion</a><a href="/contact.html"
-                class="rounded-md border border-slate-300 px-4 py-2.5 font-bold">Contacter le support</a></div>
+
+        <div class="mt-8 flex flex-wrap gap-3">
+            <a href="/public/auth.html" class="rounded-xl bg-indigo-700 hover:bg-indigo-800 px-5 py-2.5 text-sm font-bold text-white shadow">Connexion / Inscription</a>
+            <a href="/fonctionnalite.html" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-5 py-2.5 text-sm font-bold text-slate-800">Voir les fonctionnalités</a>
+            <a href="/contact.html" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-5 py-2.5 text-sm font-bold text-slate-800">Contacter le support</a>
+        </div>
     </main>
     <script src="/public/jeoah-loader.js" defer></script>
 </body>

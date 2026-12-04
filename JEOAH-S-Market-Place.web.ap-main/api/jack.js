@@ -66,9 +66,13 @@ async function probeUrl(url) {
 }
 
 async function collectLiveTelemetry() {
-  const [site1, site2] = await Promise.all([
+  const [site1, site2, pageShowcase, pageAvis, pagePlans, pageFeat] = await Promise.all([
     probeUrl('https://www.jeoahs.com/'),
-    probeUrl('https://www.jeoahsmarketplace.com/')
+    probeUrl('https://www.jeoahsmarketplace.com/'),
+    probeUrl('https://www.jeoahs.com/showcase.html'),
+    probeUrl('https://www.jeoahs.com/avis.html'),
+    probeUrl('https://www.jeoahs.com/plans.html'),
+    probeUrl('https://www.jeoahs.com/fonctionnalite.html')
   ]);
   const services = [
     `OpenAI IA: ${process.env.OPENAI_API_KEY ? 'ACTIF' : 'MANQUANT'}`,
@@ -81,11 +85,12 @@ async function collectLiveTelemetry() {
   if (admin && admin.apps && admin.apps.length) {
     try {
       const appId = 'jeoahs1-max-03326376-49b27';
-      const [prodSnap, profSnap, orderSnap, syncSnap] = await Promise.all([
+      const [prodSnap, profSnap, orderSnap, syncSnap, reviewsSnap] = await Promise.all([
         admin.firestore().collection(`artifacts/${appId}/public/data/products`).get().catch(() => null),
         admin.firestore().collection('profiles').get().catch(() => null),
         admin.firestore().collection(`artifacts/${appId}/public/data/orders`).get().catch(() => null),
-        admin.firestore().collection('user_sync_by_email').get().catch(() => null)
+        admin.firestore().collection('user_sync_by_email').get().catch(() => null),
+        admin.firestore().collection(`artifacts/${appId}/public/data/reviews`).get().catch(() => null)
       ]);
       let syncProducts = 0;
       let activeStores = 0;
@@ -100,11 +105,12 @@ async function collectLiveTelemetry() {
       }
       const totalProducts = Math.max(prodSnap ? prodSnap.size : 0, syncProducts);
       const totalAccounts = Math.max(profSnap ? profSnap.size : 0, syncSnap ? syncSnap.size : 0);
-      counts = `Produits Vitrine Centrale: ${totalProducts}, Vitrines actives: ${activeStores}, Comptes inscrits: ${totalAccounts}, Commandes: ${orderSnap ? orderSnap.size : 0}`;
+      const totalReviews = reviewsSnap ? reviewsSnap.size : 0;
+      counts = `Produits Vitrine Centrale: ${totalProducts}, Vitrines actives: ${activeStores}, Comptes inscrits: ${totalAccounts}, Commandes: ${orderSnap ? orderSnap.size : 0}, Avis clients: ${totalReviews}`;
     } catch (_) {}
   }
   return `TÉLÉMÉTRIE EN DIRECT DU SITE (NE DIS JAMAIS que tu n'as pas accès à l'URL ou à la télémétrie, utilise directement ces mesures réelles) :
-- Domaines vérifiés à l'instant : ${site1} | ${site2}
+- Domaines et pages clés vérifiés à l'instant : ${site1} | ${site2} | ${pageShowcase} | ${pageAvis} | ${pagePlans} | ${pageFeat}
 - État des services serveur Vercel : ${services.join(' | ')}
 - Base Firebase en direct : ${counts}`;
 }
