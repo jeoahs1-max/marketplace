@@ -513,6 +513,7 @@
                     try {
                         const aliProg = multiOffers.find(o => o.platform.toLowerCase().includes('aliexpress'));
                         const ebayProg = multiOffers.find(o => o.platform.toLowerCase().includes('ebay'));
+                        const amzProg = multiOffers.find(o => o.platform.toLowerCase().includes('amazon'));
                         const cmpRes = await fetch('/api/compare-prices', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -520,7 +521,8 @@
                                 productName,
                                 offers: multiOffers,
                                 aliexpressTrackingId: aliProg?.affiliateTag || 'default',
-                                ebayCampaignId: ebayProg?.affiliateTag || ''
+                                ebayCampaignId: ebayProg?.affiliateTag || '',
+                                amazonPartnerTag: amzProg?.affiliateTag || ''
                             })
                         });
                         const cmpData = await cmpRes.json().catch(() => null);

@@ -134,6 +134,107 @@ async function queryEbayLive(keywords, ebayCampaignId = '') {
   };
 }
 
+let amazonTokenCache = { token: '', expiresAt: 0 };
+
+async function getAmazonCreatorsToken() {
+  const clientId = String(process.env.AMAZON_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.AMAZON_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret) return '';
+  if (amazonTokenCache.token && Date.now() < amazonTokenCache.expiresAt - 60000) {
+    return amazonTokenCache.token;
+  }
+  const scopes = ['creators:api', 'creatorsapi::default'];
+  for (const scope of scopes) {
+    try {
+      const resp = await fetch('https://api.amazon.com/auth/o2/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: clientId,
+          client_secret: clientSecret,
+          scope
+        }).toString()
+      });
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data?.access_token) {
+        amazonTokenCache = {
+          token: data.access_token,
+          expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000
+        };
+        return data.access_token;
+      }
+    } catch (_) {}
+  }
+  return '';
+}
+
+async function queryAmazonLive(keywords, partnerTag = '') {
+  const token = await getAmazonCreatorsToken();
+  const tag = String(partnerTag || process.env.AMAZON_PARTNER_TAG || '').trim();
+  if (!token || !tag) return null;
+
+  const cleanKeywords = String(keywords || '')
+    .replace(/[^\w\s-]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length > 1)
+    .slice(0, 6)
+    .join(' ');
+  if (!cleanKeywords) return null;
+
+  const body = JSON.stringify({
+    partnerTag: tag,
+    keywords: cleanKeywords,
+    itemCount: 3,
+    resources: [
+      'itemInfo.title',
+      'images.primary.large',
+      'offersV2.listings.price',
+      'offers.listings.price'
+    ]
+  });
+
+  const endpoints = [
+    'https://creatorsapi.amazon/catalog/v1/searchItems',
+    'https://creatorsapi.amazon/searchItems'
+  ];
+  for (const ep of endpoints) {
+    try {
+      const resp = await fetch(ep, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json; charset=UTF-8',
+          'x-marketplace': 'www.amazon.com'
+        },
+        body
+      });
+      const data = await resp.json().catch(() => null);
+      const items = data?.searchResult?.items || data?.SearchResult?.Items || [];
+      if (!resp.ok || !Array.isArray(items) || !items.length) continue;
+      const best = items[0];
+      const title = best?.itemInfo?.title?.displayValue || best?.ItemInfo?.Title?.DisplayValue || cleanKeywords;
+      const imageUrl = best?.images?.primary?.large?.url || best?.Images?.Primary?.Large?.URL || '';
+      const rawPrice =
+        best?.offersV2?.listings?.[0]?.price?.money?.amount ??
+        best?.offers?.listings?.[0]?.price?.amount ??
+        best?.Offers?.Listings?.[0]?.Price?.Amount ??
+        '';
+      const priceNum = parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
+      const detailUrl = best?.detailPageURL || best?.DetailPageURL || '';
+      return {
+        platform: 'Amazon',
+        title,
+        price: priceNum > 0 ? `$${priceNum.toFixed(2)}` : '',
+        priceNum,
+        imageUrl,
+        url: detailUrl
+      };
+    } catch (_) {}
+  }
+  return null;
+}
+
 function buildJeoahBuyerSummary(productName, offers) {
   const priced = offers
     .map(o => ({
@@ -172,7 +273,7 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
 
   try {
-    const { productName = '', offers = [], aliexpressTrackingId = 'default', ebayCampaignId = '' } = req.body || {};
+    const { productName = '', offers = [], aliexpressTrackingId = 'default', ebayCampaignId = '', amazonPartnerTag = '' } = req.body || {};
     const enrichedOffers = Array.isArray(offers) ? offers.map(o => ({ ...o })) : [];
 
     // 1. Interroger l'API officielle AliExpress Affiliates en direct si une offre AliExpress n'a pas encore de prix chiffré
@@ -217,12 +318,34 @@ module.exports = async (req, res) => {
       }
     }
 
+    // 3. Interroger l'API officielle Amazon Creators en direct si une offre Amazon n'a pas encore de prix chiffré
+    const amzIdx = enrichedOffers.findIndex(o => String(o.platform || '').toLowerCase().includes('amazon'));
+    const amzHasNumPrice = amzIdx >= 0 && (parseFloat(String(enrichedOffers[amzIdx].price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
+
+    let amazonLive = null;
+    if (amzIdx >= 0 && !amzHasNumPrice && productName) {
+      try {
+        amazonLive = await queryAmazonLive(productName, amazonPartnerTag);
+        if (amazonLive && (amazonLive.price || amazonLive.imageUrl)) {
+          if (amazonLive.price) enrichedOffers[amzIdx].price = amazonLive.price;
+          if (amazonLive.title) enrichedOffers[amzIdx].title = amazonLive.title;
+          if (amazonLive.imageUrl) enrichedOffers[amzIdx].imageUrl = amazonLive.imageUrl;
+          if (amazonLive.url) enrichedOffers[amzIdx].url = amazonLive.url;
+          enrichedOffers[amzIdx].liveApi = true;
+          enrichedOffers[amzIdx].sameBrand = isLikelySameBrand(productName, amazonLive.title);
+        }
+      } catch (e) {
+        console.warn('Amazon live query error:', e.message);
+      }
+    }
+
     const summary = buildJeoahBuyerSummary(productName, enrichedOffers);
     return res.status(200).json({
       ok: true,
       offers: enrichedOffers,
       aliLiveMatched: Boolean(aliLive?.price),
       ebayLiveMatched: Boolean(ebayLive?.price),
+      amazonLiveMatched: Boolean(amazonLive?.price || amazonLive?.imageUrl),
       summary
     });
   } catch (err) {
