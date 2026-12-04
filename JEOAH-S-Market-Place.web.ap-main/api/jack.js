@@ -42,6 +42,49 @@ function assertSafeWorkflow({ environment, testsPassed, action }) {
   return null;
 }
 
+async function probeUrl(url) {
+  const started = Date.now();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(url, { method: 'HEAD', signal: controller.signal });
+    clearTimeout(timer);
+    return `${url} -> HTTP ${resp.status} (${Date.now() - started} ms)`;
+  } catch (err) {
+    return `${url} -> ERREUR (${err.message})`;
+  }
+}
+
+async function collectLiveTelemetry() {
+  const [site1, site2] = await Promise.all([
+    probeUrl('https://www.jeoahs.com/'),
+    probeUrl('https://www.jeoahsmarketplace.com/')
+  ]);
+  const services = [
+    `OpenAI IA: ${process.env.OPENAI_API_KEY ? 'ACTIF' : 'MANQUANT'}`,
+    `Firebase Admin: ${admin && admin.apps && admin.apps.length ? 'ACTIF' : 'MANQUANT'}`,
+    `Kling AI Vidéo (FAL_KEY): ${(process.env.FAL_KEY || process.env.FAL_API_KEY) ? 'ACTIF' : 'MANQUANT'}`,
+    `Make.com Réseaux (SOCIAL_WEBHOOK_URL): ${(process.env.SOCIAL_WEBHOOK_URL || process.env.MAKE_SOCIAL_WEBHOOK_URL) ? 'ACTIF' : 'MANQUANT'}`,
+    `AliExpress Comparateur: ${(process.env.ALIEXPRESS_APP_KEY && process.env.ALIEXPRESS_APP_SECRET) ? 'ACTIF' : 'MANQUANT'}`
+  ];
+  let counts = 'Compteurs Firestore indisponibles';
+  if (admin && admin.apps && admin.apps.length) {
+    try {
+      const appId = 'jeoahs1-max-03326376-49b27';
+      const [prodSnap, profSnap, orderSnap] = await Promise.all([
+        admin.firestore().collection(`artifacts/${appId}/public/data/products`).get().catch(() => null),
+        admin.firestore().collection('profiles').get().catch(() => null),
+        admin.firestore().collection(`artifacts/${appId}/public/data/orders`).get().catch(() => null)
+      ]);
+      counts = `Produits Vitrine Centrale: ${prodSnap ? prodSnap.size : 0}, Comptes profils: ${profSnap ? profSnap.size : 0}, Commandes: ${orderSnap ? orderSnap.size : 0}`;
+    } catch (_) {}
+  }
+  return `TÉLÉMÉTRIE EN DIRECT DU SITE (NE DIS JAMAIS que tu n'as pas accès à l'URL ou à la télémétrie, utilise directement ces mesures réelles) :
+- Domaines vérifiés à l'instant : ${site1} | ${site2}
+- État des services serveur Vercel : ${services.join(' | ')}
+- Base Firebase en direct : ${counts}`;
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
   try {
@@ -55,29 +98,47 @@ module.exports = async (req, res) => {
 
     const model = selectModel(`${task} ${prompt}`);
     const workflow = ['backup', 'create_test_copy', 'modify_staging', 'run_tests', 'review_diff', 'request_validation', 'production_deploy'];
-    const system = `Tu es Jack, ingénieur IA privé de JEOAH'S. Tu travailles uniquement pour les administrateurs. Environnement autorisé: ${environment}. Tu ne modifies jamais directement la production. Tu dois proposer une sauvegarde, une copie de test, des changements limités, des tests, une vérification et une demande de validation. Si les tests échouent, recommande STOP et aucun déploiement. Réponds en français, de façon technique et concise. Modèle: ${model}.`;
+    const liveTelemetry = await collectLiveTelemetry();
+    const system = `Tu es Jack, ingénieur IA privé de JEOAH'S Market Place (https://www.jeoahs.com et https://www.jeoahsmarketplace.com). Tu travailles uniquement pour l'Administratrice. Environnement de test autorisé: ${environment}. Tu ne modifies jamais directement la production sans validation administrateur.
+${liveTelemetry}
+Donne toujours un diagnostic clair, concret, chiffré et rassurant basé sur cette télémétrie réelle, sans astérisques ni markdown lourd. Réponds en français.`;
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return res.status(200).json({ reply: 'Jack est configuré en mode sécurisé. Ajoutez OPENAI_API_KEY pour activer son analyse IA.', model: 'local', workflow });
+    if (!apiKey) return res.status(200).json({ reply: `Rapport local Jack :\n${liveTelemetry}`, model: 'local', workflow });
 
+    const chatMessages = [
+      { role: 'system', content: system },
+      { role: 'user', content: prompt }
+    ];
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
         model,
-        max_completion_tokens: 600,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: prompt }
-        ]
+        max_completion_tokens: 1800,
+        messages: chatMessages
       })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return res.status(502).json({ error: 'Moteur Jack indisponible.', providerStatus: response.status });
-    const reply = data.choices?.[0]?.message?.content?.trim() || 'Aucune analyse disponible.';
-    if (admin.apps.length) {
-      await admin.firestore().collection('jack_technical_memory').add({ userId: user.uid, prompt, reply, model, environment, workflow, testsPassed, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+    let reply = data.choices?.[0]?.message?.content?.trim() || '';
+    let usedModel = model;
+    if (!reply && model !== 'gpt-4o') {
+      const retryResp = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model: 'gpt-4o', max_completion_tokens: 900, messages: chatMessages })
+      });
+      const retryData = await retryResp.json().catch(() => ({}));
+      if (retryResp.ok) {
+        reply = retryData.choices?.[0]?.message?.content?.trim() || '';
+        usedModel = 'gpt-4o';
+      }
     }
-    return res.status(200).json({ reply, model, environment, workflow, requiresValidation: true });
+    if (!reply) reply = liveTelemetry;
+    if (admin.apps.length) {
+      await admin.firestore().collection('jack_technical_memory').add({ userId: user.uid, prompt, reply, model: usedModel, environment, workflow, testsPassed, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    return res.status(200).json({ reply, model: usedModel, environment, workflow, requiresValidation: true });
   } catch (error) {
     console.error('jack:', error.message);
     return res.status(200).json({ reply: 'Jack ne peut pas terminer cette analyse pour le moment. Vérifiez la configuration du modèle Sol et réessayez.', model: 'local', requiresValidation: true });
