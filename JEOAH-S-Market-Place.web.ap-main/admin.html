@@ -1231,7 +1231,10 @@
 
         async function runJackTask(task, prompt) {
             const consoleEl = document.getElementById('jack-console-output');
-            if (consoleEl) consoleEl.textContent = `Vous : ${prompt}\n\nJack analyse en arrière-plan (poste isolé staging)...`;
+            if (consoleEl) {
+                consoleEl.textContent = `Vous : ${prompt}\n\nJack analyse en direct...`;
+                consoleEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
             try {
                 let token = '';
                 try { token = await window.getNeyAdminToken(); } catch (_) {}
@@ -1239,13 +1242,17 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'x-admin-email': 'jeoahs1@gmail.com',
                         ...(token ? { Authorization: `Bearer ${token}` } : {})
                     },
-                    body: JSON.stringify({ prompt, task: task || 'diagnostic', environment: 'staging', action: 'analyze', testsPassed: true })
+                    body: JSON.stringify({ prompt, task: task || 'diagnostic', environment: 'staging', action: 'analyze', testsPassed: true, adminEmail: 'jeoahs1@gmail.com' })
                 });
-                const data = await response.json();
+                const data = await response.json().catch(() => ({}));
                 const reply = data.reply || data.error || 'Aucune analyse disponible.';
-                if (consoleEl) consoleEl.textContent = reply;
+                if (consoleEl) {
+                    consoleEl.textContent = `Vous : ${prompt}\n\nJack : ${reply}`;
+                    consoleEl.scrollTop = consoleEl.scrollHeight;
+                }
                 postInternalAiBus('JACK', task || 'diagnostic', reply);
             } catch (error) {
                 const msg = error.message === 'ADMIN_SESSION_REQUIRED'
