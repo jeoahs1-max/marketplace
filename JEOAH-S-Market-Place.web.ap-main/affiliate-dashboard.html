@@ -288,9 +288,12 @@
                 }
 
                 const hasImg = Boolean(document.getElementById('product-image-input').value.trim());
-                status.innerHTML = hasImg
+                const dbgInfo = (!hasImg && metadata.debug)
+                    ? `<br><span class="text-[11px] text-slate-500">Diagnostic : ${[metadata.debug.productId ? 'ID ' + metadata.debug.productId : 'ID produit introuvable', metadata.debug.apiError, metadata.debug.pageError, metadata.debug.resolveError].filter(Boolean).join(' • ')}</span>`
+                    : '';
+                status.innerHTML = (hasImg
                     ? `✅ <strong>Proposition de JEOAH prête (${detectedPlatform}) !</strong> Vérifiez les champs puis cliquez sur <strong>« Générer le Lien »</strong>.`
-                    : `💡 <strong>JEOAH a préparé le titre et le slogan (${detectedPlatform}) !</strong> ${detectedPlatform} bloque l'image automatique : importez la photo juste à droite avec le bouton <strong>« Importer une photo »</strong> puis cliquez sur <strong>« Générer le Lien »</strong>.`;
+                    : `💡 <strong>JEOAH a préparé le titre et le slogan (${detectedPlatform}) !</strong> ${detectedPlatform} bloque l'image automatique : importez la photo juste à droite avec le bouton <strong>« Importer une photo »</strong> puis cliquez sur <strong>« Générer le Lien »</strong>.`) + dbgInfo;
                 status.className = hasImg ? 'mt-2 text-sm text-emerald-700' : 'mt-2 text-sm text-amber-800';
             } catch (error) {
                 const finalName = document.getElementById('product-name-input').value.trim() || `Sélection ${detectedPlatform}`;
@@ -1334,6 +1337,7 @@
             setTimeout(() => window.renderAffiliateJeoahStudio(), 200);
         });
     </script>
+    <script src="/public/jeoah-loader.js" defer></script>
 </body>
 
 </html>

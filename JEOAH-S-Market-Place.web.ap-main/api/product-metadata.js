@@ -14,7 +14,91 @@ function signAliExpress(params, appSecret) {
   return crypto.createHmac('sha256', appSecret).update(base, 'utf8').digest('hex').toUpperCase();
 }
 
-async function fetchAliExpressProductDetail(productId) {
+const ALI_MOBILE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1';
+
+function normalizeAliImage(src) {
+  let s = String(src || '').trim().replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
+  if (s.startsWith('//')) s = 'https:' + s;
+  return s;
+}
+
+function extractAliExpressId(raw) {
+  let d = String(raw || '');
+  for (let i = 0; i < 3; i++) {
+    try {
+      const n = decodeURIComponent(d);
+      if (n === d) break;
+      d = n;
+    } catch (_) { break; }
+  }
+  const m =
+    d.match(/\/(?:item|i)\/(?:[^/?#]*\/)?(\d{8,20})(?:\.html)?/i) ||
+    d.match(/(\d{12,20})\.html/i) ||
+    d.match(/[?&](?:productId|productIds|itemId|product_id|objectId)=(\d{8,20})/i);
+  return m ? m[1] : '';
+}
+
+// Résout l'identifiant produit AliExpress (liens longs, liens courts s.click / a.aliexpress / star.aliexpress, liens de partage)
+async function resolveAliExpressId(inputUrl) {
+  let id = extractAliExpressId(inputUrl);
+  if (id) return { id, finalUrl: inputUrl };
+  let current = inputUrl;
+  for (let hop = 0; hop < 6; hop++) {
+    const resp = await fetch(current, {
+      method: 'GET',
+      redirect: 'manual',
+      timeout: 6000,
+      headers: { 'User-Agent': ALI_MOBILE_UA, 'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8' }
+    });
+    const loc = resp.headers.get('location');
+    if (!loc) {
+      const body = await resp.text().catch(() => '');
+      const bm =
+        body.match(/\/item\/(\d{8,20})\.html/i) ||
+        body.match(/"productId"\s*:\s*"?(\d{8,20})/i) ||
+        body.match(/(?:itemId|item_id)["':= ]+(\d{8,20})/i);
+      return { id: bm ? bm[1] : '', finalUrl: current };
+    }
+    current = new URL(loc, current).href;
+    id = extractAliExpressId(current);
+    if (id) return { id, finalUrl: current };
+  }
+  return { id: '', finalUrl: current };
+}
+
+// Plan B : lire la page produit AliExpress (version mobile) pour récupérer la photo si l'API officielle ne répond pas
+async function scrapeAliExpressItemPage(id, debug = {}) {
+  try {
+    const resp = await fetch(`https://www.aliexpress.com/item/${id}.html`, {
+      headers: {
+        'User-Agent': ALI_MOBILE_UA,
+        'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8',
+        Accept: 'text/html,application/xhtml+xml,*/*'
+      },
+      timeout: 7000,
+      redirect: 'follow'
+    });
+    const html = await resp.text();
+    debug.pageStatus = resp.status;
+    let image = getMeta(html, ['og:image', 'twitter:image']);
+    if (!image) {
+      const m =
+        html.match(/"imagePathList"\s*:\s*\[\s*"([^"]+)"/i) ||
+        html.match(/"imageUrl"\s*:\s*"(https?:[^"]+?\.(?:jpg|jpeg|png|webp)[^"]*)"/i);
+      if (m?.[1]) image = m[1];
+    }
+    image = normalizeAliImage(image);
+    if (image && !isValidProductImage(image)) image = '';
+    const name = decodeEntities(getMeta(html, ['og:title', 'twitter:title']) || '');
+    if (!image && !name) return null;
+    return { image, name, price: '' };
+  } catch (e) {
+    debug.pageError = e.message;
+    return null;
+  }
+}
+
+async function fetchAliExpressProductDetail(productId, debug = {}) {
   const appKey = process.env.ALIEXPRESS_APP_KEY;
   const appSecret = process.env.ALIEXPRESS_APP_SECRET;
   if (!appKey || !appSecret || !productId) return null;
@@ -27,7 +111,7 @@ async function fetchAliExpressProductDetail(productId) {
       product_ids: String(productId),
       target_currency: 'USD',
       target_language: 'FR',
-      fields: 'product_main_image_url,product_title,target_sale_price,sale_price,target_original_price,first_level_category_name'
+      tracking_id: 'default'
     };
     params.sign = signAliExpress(params, appSecret);
     const qs = new URLSearchParams(params).toString();
@@ -39,7 +123,14 @@ async function fetchAliExpressProductDetail(productId) {
     const data = await resp.json().catch(() => null);
     const products =
       data?.aliexpress_affiliate_productdetail_get_response?.resp_result?.result?.products?.product || [];
-    if (!Array.isArray(products) || !products.length) return null;
+    if (!Array.isArray(products) || !products.length) {
+      debug.apiError =
+        data?.error_response?.msg ||
+        data?.error_response?.code ||
+        data?.aliexpress_affiliate_productdetail_get_response?.resp_result?.resp_msg ||
+        'aucun produit renvoyé par l’API affiliée pour cet identifiant';
+      return null;
+    }
     const item = products[0];
     const rawPrice = item.target_sale_price || item.sale_price || item.target_original_price || '';
     const priceNum = parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
@@ -177,6 +268,45 @@ module.exports = async (req, res) => {
     const target = new URL(url);
     if (!['http:', 'https:'].includes(target.protocol) || blockedHosts.has(target.hostname)) {
       return res.status(400).json({ error: 'URL non autorisee' });
+    }
+
+    // AliExpress : chemin dédié (API officielle Affiliates + plan B page mobile) avant tout téléchargement générique de page
+    if (target.hostname.toLowerCase().includes('aliexpress')) {
+      const debug = {};
+      let resolved = { id: '', finalUrl: target.href };
+      try {
+        resolved = await resolveAliExpressId(target.href);
+      } catch (e) {
+        debug.resolveError = e.message;
+      }
+      debug.productId = resolved.id || null;
+      if (resolved.id) {
+        const aliData = await fetchAliExpressProductDetail(resolved.id, debug);
+        let image = normalizeAliImage(aliData?.image || '');
+        let name = aliData?.name || '';
+        let price = aliData?.price || '';
+        let source = 'aliexpress-official-api';
+        if (!image) {
+          const scraped = await scrapeAliExpressItemPage(resolved.id, debug);
+          if (scraped) {
+            image = image || scraped.image || '';
+            name = name || scraped.name || '';
+            price = price || scraped.price || '';
+            source = 'aliexpress-page';
+          }
+        }
+        if (image || name) {
+          return res.status(200).json({ name, description: name, image, price, source, debug });
+        }
+      }
+      return res.status(200).json({
+        name: '',
+        description: '',
+        image: '',
+        price: '',
+        source: 'aliexpress-unresolved',
+        debug
+      });
     }
 
     const response = await fetch(target.href, {
