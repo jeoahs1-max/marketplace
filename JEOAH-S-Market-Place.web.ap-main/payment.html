@@ -386,7 +386,7 @@
                     <i class="fas fa-shield-halved text-indigo-600"></i> Protection Séquestre Acheteur (Escrow)
                 </div>
                 <p class="mt-1 leading-relaxed text-indigo-800">
-                    Votre paiement est séquestré en toute sécurité par <strong>JEOAH'S Market Place</strong>. Les fonds restent en attente et ne seront reversés au vendeur qu'après confirmation de votre accord de livraison.
+                    Chaque commande suivie sur <strong>JEOAH'S Market Place</strong> utilise une confirmation de livraison par code PIN acheteur : le retrait du vendeur n'est validé par l'administration qu'après confirmation formelle de réception de votre commande.
                 </p>
             </div>
 
@@ -418,15 +418,15 @@
 
         const PLANS = {
             free: { name: 'Free', price: 0, quota: 5, texts: 0, videos: 0, durationLabel: 'Gratuit (Espace privé)', days: 30 },
-            starter: { name: 'Starter (1 Semaine)', price: 9.99, quota: 25, texts: 10, videos: 3, durationLabel: '7 jours (1 semaine)', days: 7 },
-            week: { name: 'Starter (1 Semaine)', price: 9.99, quota: 25, texts: 10, videos: 3, durationLabel: '7 jours (1 semaine)', days: 7 },
-            pro: { name: 'Pro (1 Mois)', price: 19.99, quota: 100, texts: 30, videos: 5, durationLabel: '30 jours (1 mois)', days: 30 },
-            month: { name: 'Pro (1 Mois)', price: 19.99, quota: 100, texts: 30, videos: 5, durationLabel: '30 jours (1 mois)', days: 30 },
-            premium: { name: 'Premium (3 Mois)', price: 55.00, quota: 500, texts: 50, videos: 10, durationLabel: '90 jours (3 mois)', days: 90 },
-            quarter: { name: 'Premium (3 Mois)', price: 55.00, quota: 500, texts: 50, videos: 10, durationLabel: '90 jours (3 mois)', days: 90 },
-            annual: { name: 'Annuel (1 An)', price: 99.00, quota: 1000, texts: 50, videos: 10, durationLabel: '365 jours (1 an)', days: 365 },
-            year: { name: 'Annuel (1 An)', price: 99.00, quota: 1000, texts: 50, videos: 10, durationLabel: '365 jours (1 an)', days: 365 },
-            enterprise: { name: 'Entreprise', price: 99.00, quota: 2000, texts: 200, videos: 100, durationLabel: 'Sur mesure', days: 365 }
+            starter: { name: 'Starter (1 Semaine)', price: 9.99, quota: 25, texts: 4, videos: 2, durationLabel: '7 jours (1 semaine)', days: 7 },
+            week: { name: 'Starter (1 Semaine)', price: 9.99, quota: 25, texts: 4, videos: 2, durationLabel: '7 jours (1 semaine)', days: 7 },
+            pro: { name: 'Pro (1 Mois)', price: 19.99, quota: 100, texts: 10, videos: 5, durationLabel: '30 jours (1 mois)', days: 30 },
+            month: { name: 'Pro (1 Mois)', price: 19.99, quota: 100, texts: 10, videos: 5, durationLabel: '30 jours (1 mois)', days: 30 },
+            premium: { name: 'Premium (3 Mois)', price: 55.00, quota: 500, texts: 20, videos: 10, durationLabel: '90 jours (3 mois)', days: 90 },
+            quarter: { name: 'Premium (3 Mois)', price: 55.00, quota: 500, texts: 20, videos: 10, durationLabel: '90 jours (3 mois)', days: 90 },
+            annual: { name: 'Annuel (1 An)', price: 99.00, quota: 1000, texts: 30, videos: 15, durationLabel: '365 jours (1 an)', days: 365 },
+            year: { name: 'Annuel (1 An)', price: 99.00, quota: 1000, texts: 30, videos: 15, durationLabel: '365 jours (1 an)', days: 365 },
+            enterprise: { name: 'Entreprise', price: 99.00, quota: 2000, texts: 60, videos: 30, durationLabel: 'Sur mesure', days: 365 }
         };
 
         const FYGARO_PAYMENT_LINKS = {
