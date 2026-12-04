@@ -157,6 +157,16 @@ function buildJeoahBuyerSummary(productName, offers) {
   return `💡 Conseil JEOAH : comparez les tarifs en direct sur chaque plateforme partenaire ci-dessous (Amazon pour la rapidité, AliExpress et Shein pour les petits prix) puis commandez sur celle qui correspond le mieux à votre budget.`;
 }
 
+function isLikelySameBrand(sourceTitle, matchTitle) {
+  const stop = new Set(['pour', 'avec', 'sans', 'homme', 'hommes', 'femme', 'femmes', 'mini', 'pro', 'new', 'set', 'kit', 'pack', 'the', 'and', 'for', 'with', 'usb', 'led', 'pcs', 'piece', 'pieces', 'tondeuse', 'cheveux', 'electrique', 'vintage']);
+  const tokens = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !stop.has(w));
+  const a = tokens(sourceTitle).slice(0, 6);
+  const b = new Set(tokens(matchTitle));
+  if (!a.length || !b.size) return false;
+  const overlap = a.filter(w => b.has(w)).length;
+  return overlap >= 2;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
@@ -179,6 +189,7 @@ module.exports = async (req, res) => {
           if (aliLive.imageUrl) enrichedOffers[aliIdx].imageUrl = aliLive.imageUrl;
           if (aliLive.url) enrichedOffers[aliIdx].url = aliLive.url;
           enrichedOffers[aliIdx].liveApi = true;
+          enrichedOffers[aliIdx].sameBrand = isLikelySameBrand(productName, aliLive.title);
         }
       } catch (e) {
         console.warn('AliExpress live query error:', e.message);
@@ -199,6 +210,7 @@ module.exports = async (req, res) => {
           if (ebayLive.imageUrl) enrichedOffers[ebayIdx].imageUrl = ebayLive.imageUrl;
           if (ebayLive.url) enrichedOffers[ebayIdx].url = ebayLive.url;
           enrichedOffers[ebayIdx].liveApi = true;
+          enrichedOffers[ebayIdx].sameBrand = isLikelySameBrand(productName, ebayLive.title);
         }
       } catch (e) {
         console.warn('eBay live query error:', e.message);
