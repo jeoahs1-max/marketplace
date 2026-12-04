@@ -20,9 +20,10 @@ function initializeFirebaseAdmin() {
 }
 
 async function getAdminUser(req) {
+  initializeFirebaseAdmin();
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (token && initializeFirebaseAdmin()) {
+  if (token && admin && admin.apps && admin.apps.length) {
     try {
       const decoded = await admin.auth().verifyIdToken(token);
       if (allowedAdmins.has((decoded.email || '').toLowerCase())) return decoded;
@@ -165,7 +166,7 @@ Donne toujours un diagnostic clair, concret, chiffré et rassurant basé sur cet
       }
     }
     if (!reply) reply = liveTelemetry;
-    if (admin.apps.length) {
+    if (admin && admin.apps && admin.apps.length) {
       await admin.firestore().collection('jack_technical_memory').add({ userId: user.uid, prompt, reply, model: usedModel, environment, workflow, testsPassed, createdAt: admin.firestore.FieldValue.serverTimestamp() });
     }
     return res.status(200).json({ reply, model: usedModel, environment, workflow, requiresValidation: true });
