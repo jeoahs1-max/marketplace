@@ -165,21 +165,29 @@
     </style>
 </head>
 
-<body class="flex min-h-screen">
+<body class="flex min-h-screen overflow-x-hidden">
 
-    <!-- 1. SIDEBAR NAVIGATION (Exactement comme la maquette Image 1) -->
-    <aside class="w-64 admin-sidebar flex flex-col justify-between flex-shrink-0 p-5 border-r border-slate-800">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="admin-sidebar-backdrop" onclick="toggleAdminSidebar(false)" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+
+    <!-- 1. SIDEBAR NAVIGATION (Tiroir mobile fluide + fixe sur ordinateur) -->
+    <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 admin-sidebar flex flex-col justify-between flex-shrink-0 p-5 border-r border-slate-800 overflow-y-auto transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
         <div class="space-y-6">
-            <!-- Brand Logo -->
-            <a href="/index.html" class="flex items-center gap-3">
-                <img src="/public/assets/logo.png" alt="JEOAH'S"
-                    class="h-9 w-9 object-cover rounded-xl border border-slate-700 shadow-sm">
-                <div>
-                    <strong class="text-white text-base font-extrabold tracking-tight block">JEOAH'S</strong>
-                    <span class="text-[9px] font-bold text-indigo-400 tracking-widest block uppercase">MARKET
-                        PLACE</span>
-                </div>
-            </a>
+            <!-- Brand Logo + Close mobile -->
+            <div class="flex items-center justify-between gap-2">
+                <a href="/index.html" class="flex items-center gap-3">
+                    <img src="/public/assets/logo.png" alt="JEOAH'S"
+                        class="h-9 w-9 object-cover rounded-xl border border-slate-700 shadow-sm">
+                    <div>
+                        <strong class="text-white text-base font-extrabold tracking-tight block">JEOAH'S</strong>
+                        <span class="text-[9px] font-bold text-indigo-400 tracking-widest block uppercase">MARKET
+                            PLACE</span>
+                    </div>
+                </a>
+                <button type="button" onclick="toggleAdminSidebar(false)" aria-label="Fermer le menu" class="lg:hidden w-8 h-8 rounded-lg bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center">
+                    <i class="fas fa-times text-sm"></i>
+                </button>
+            </div>
 
             <!-- Admin Profile Badge -->
             <div class="flex items-center gap-3 p-3 bg-slate-800/80 rounded-2xl border border-slate-700/60">
@@ -301,9 +309,11 @@
 
         <!-- Topbar -->
         <header
-            class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-sm">
-            <div class="flex items-center gap-3 flex-1 max-w-lg">
-                <i class="fas fa-bars text-slate-400 cursor-pointer"></i>
+            class="bg-white border-b border-slate-200 px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 sticky top-0 z-30 shadow-sm">
+            <div class="flex items-center gap-2.5 flex-1 min-w-[200px] max-w-lg">
+                <button type="button" onclick="toggleAdminSidebar()" aria-label="Ouvrir le menu" class="lg:hidden w-9 h-9 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 flex items-center justify-center shrink-0">
+                    <i class="fas fa-bars text-sm"></i>
+                </button>
                 <div class="relative w-full">
                     <input type="text" placeholder="Rechercher un produit, une commande, un utilisateur..."
                         class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-full text-xs bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -311,22 +321,23 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold text-slate-700">
                 <a href="/index.html" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 transition"><i class="fas fa-home mr-1"></i> Accueil</a>
                 <a href="/showcase.html" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 transition"><i class="fas fa-gem mr-1"></i> Vitrine</a>
+                <a href="/messages.html" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition"><i class="fas fa-comments mr-1"></i> Messages</a>
                 <button type="button" onclick="switchRoleAndGo('vendeur')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition"><i class="fas fa-store mr-1"></i> Espace Vendeur</button>
                 <button type="button" onclick="switchRoleAndGo('affilie')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition"><i class="fas fa-link mr-1"></i> Espace Affilié</button>
                 <a href="/plans.html" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition"><i class="fas fa-crown mr-1"></i> Plans</a>
-                <div class="flex items-center gap-2 pl-3 border-l border-slate-200">
-                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80"
+                <div class="hidden sm:flex items-center gap-2 pl-3 border-l border-slate-200">
+                    <img src="/public/assets/ney-avatar-live.jpg"
                         alt="Admin" class="w-7 h-7 rounded-full object-cover">
                     <span class="text-xs font-bold text-slate-800">Admin Central</span>
                 </div>
             </div>
         </header>
 
-        <!-- Main Dashboard Content (Conforme à l'image 1) -->
-        <main class="p-6 space-y-6 max-w-7xl mx-auto w-full">
+        <!-- Main Dashboard Content (Responsive mobile + ordinateur) -->
+        <main class="p-3 sm:p-6 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full">
             <section class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1640,6 +1651,14 @@ Réponds STRICTEMENT dans la langue demandée.`
             } finally {
                 if (btn) btn.disabled = false;
             }
+        }
+        function toggleAdminSidebar(forceState) {
+            const sidebar = document.getElementById('admin-sidebar');
+            const backdrop = document.getElementById('admin-sidebar-backdrop');
+            if (!sidebar) return;
+            const shouldOpen = typeof forceState === 'boolean' ? forceState : sidebar.classList.contains('-translate-x-full');
+            sidebar.classList.toggle('-translate-x-full', !shouldOpen);
+            backdrop?.classList.toggle('hidden', !shouldOpen);
         }
     </script>
 </body>
