@@ -81,12 +81,26 @@ async function collectLiveTelemetry() {
   if (admin && admin.apps && admin.apps.length) {
     try {
       const appId = 'jeoahs1-max-03326376-49b27';
-      const [prodSnap, profSnap, orderSnap] = await Promise.all([
+      const [prodSnap, profSnap, orderSnap, syncSnap] = await Promise.all([
         admin.firestore().collection(`artifacts/${appId}/public/data/products`).get().catch(() => null),
         admin.firestore().collection('profiles').get().catch(() => null),
-        admin.firestore().collection(`artifacts/${appId}/public/data/orders`).get().catch(() => null)
+        admin.firestore().collection(`artifacts/${appId}/public/data/orders`).get().catch(() => null),
+        admin.firestore().collection('user_sync_by_email').get().catch(() => null)
       ]);
-      counts = `Produits Vitrine Centrale: ${prodSnap ? prodSnap.size : 0}, Comptes profils: ${profSnap ? profSnap.size : 0}, Commandes: ${orderSnap ? orderSnap.size : 0}`;
+      let syncProducts = 0;
+      let activeStores = 0;
+      if (syncSnap) {
+        syncSnap.forEach(docSnap => {
+          const d = docSnap.data() || {};
+          const vProds = Array.isArray(d.vendorProducts) ? d.vendorProducts.length : 0;
+          const aProds = Array.isArray(d.affiliateProducts) ? d.affiliateProducts.length : 0;
+          syncProducts += vProds + aProds;
+          if (d.storefront_vendeur?.name || d.storefront_affilie?.name || d.storefront?.name || vProds > 0 || aProds > 0) activeStores += 1;
+        });
+      }
+      const totalProducts = Math.max(prodSnap ? prodSnap.size : 0, syncProducts);
+      const totalAccounts = Math.max(profSnap ? profSnap.size : 0, syncSnap ? syncSnap.size : 0);
+      counts = `Produits Vitrine Centrale: ${totalProducts}, Vitrines actives: ${activeStores}, Comptes inscrits: ${totalAccounts}, Commandes: ${orderSnap ? orderSnap.size : 0}`;
     } catch (_) {}
   }
   return `TÉLÉMÉTRIE EN DIRECT DU SITE (NE DIS JAMAIS que tu n'as pas accès à l'URL ou à la télémétrie, utilise directement ces mesures réelles) :
