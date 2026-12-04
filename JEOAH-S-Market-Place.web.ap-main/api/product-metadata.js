@@ -1,6 +1,57 @@
 const fetch = require('node-fetch');
+const crypto = require('crypto');
 
 const blockedHosts = new Set(['localhost', '127.0.0.1', '::1']);
+
+function signAliExpress(params, appSecret) {
+  const sortedKeys = Object.keys(params).sort();
+  let base = '';
+  for (const k of sortedKeys) {
+    if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+      base += k + String(params[k]);
+    }
+  }
+  return crypto.createHmac('sha256', appSecret).update(base, 'utf8').digest('hex').toUpperCase();
+}
+
+async function fetchAliExpressProductDetail(productId) {
+  const appKey = process.env.ALIEXPRESS_APP_KEY;
+  const appSecret = process.env.ALIEXPRESS_APP_SECRET;
+  if (!appKey || !appSecret || !productId) return null;
+  try {
+    const params = {
+      app_key: appKey,
+      method: 'aliexpress.affiliate.productdetail.get',
+      sign_method: 'sha256',
+      timestamp: String(Date.now()),
+      product_ids: String(productId),
+      target_currency: 'USD',
+      target_language: 'FR',
+      fields: 'product_main_image_url,product_title,target_sale_price,sale_price,target_original_price,first_level_category_name'
+    };
+    params.sign = signAliExpress(params, appSecret);
+    const qs = new URLSearchParams(params).toString();
+    const resp = await fetch(`https://api-sg.aliexpress.com/sync?${qs}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      timeout: 8000
+    });
+    const data = await resp.json().catch(() => null);
+    const products =
+      data?.aliexpress_affiliate_productdetail_get_response?.resp_result?.result?.products?.product || [];
+    if (!Array.isArray(products) || !products.length) return null;
+    const item = products[0];
+    const rawPrice = item.target_sale_price || item.sale_price || item.target_original_price || '';
+    const priceNum = parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
+    return {
+      name: item.product_title || '',
+      image: item.product_main_image_url || '',
+      price: priceNum > 0 ? `$${priceNum.toFixed(2)}` : ''
+    };
+  } catch (_) {
+    return null;
+  }
+}
 
 function isValidProductImage(val) {
   if (!val || typeof val !== 'string' || !val.startsWith('http')) return false;
@@ -142,6 +193,30 @@ module.exports = async (req, res) => {
     const finalUrlRaw = response.url || target.href;
     const finalUrl = finalUrlRaw.toLowerCase();
     const isAmazon = finalUrl.includes('amazon.') || target.hostname.includes('amazon') || target.hostname.includes('a.co') || target.hostname.includes('amzn');
+    const isAliExpress = finalUrl.includes('aliexpress.') || target.hostname.includes('aliexpress');
+
+    const html = response.ok ? await response.text() : '';
+
+    // API Officielle AliExpress Affiliates : contourne 100 % le blocage anti-bot pour récupérer la vraie photo HD + titre + prix
+    if (isAliExpress) {
+      const aliIdMatch =
+        finalUrlRaw.match(/\/item\/(\d{8,20})\.html/i) ||
+        finalUrlRaw.match(/[?&](?:productId|itemId|product_id)=(\d{8,20})/i) ||
+        target.href.match(/\/item\/(\d{8,20})\.html/i) ||
+        (html ? html.match(/"productId"\s*:\s*"?(\d{8,20})"?/i) : null);
+      if (aliIdMatch?.[1]) {
+        const aliData = await fetchAliExpressProductDetail(aliIdMatch[1]);
+        if (aliData && (aliData.image || aliData.name)) {
+          return res.status(200).json({
+            name: aliData.name,
+            description: aliData.name,
+            image: aliData.image,
+            price: aliData.price,
+            source: 'aliexpress-official-api'
+          });
+        }
+      }
+    }
 
     const asinMatch = finalUrlRaw.match(/\/(?:dp|gp\/product|product)\/([A-Z0-9]{10})/i);
     const asin = asinMatch ? asinMatch[1].toUpperCase() : '';
@@ -150,7 +225,6 @@ module.exports = async (req, res) => {
       ? decodeURIComponent(slugMatch[1]).replace(/[-_+]+/g, ' ').trim()
       : '';
 
-    const html = response.ok ? await response.text() : '';
     const jsonLd = html ? getJsonLdProduct(html) : {};
     const amazonImg = (html && isAmazon) ? getAmazonProductImage(html) : '';
     const amazonPrice = (html && isAmazon) ? getAmazonPrice(html) : '';
