@@ -548,7 +548,7 @@
                 </div>
             `;
 
-            // Recherche API en direct (AliExpress / eBay) pour proposer les VRAIES photos, marques et prix des autres plateformes configurées
+            // Recherche API + Vision IA en direct (image similaire & caractéristiques, même d'une autre marque)
             if (multiOffers.length > 1) {
                 (async () => {
                     const liveStatus = document.getElementById('jeoah-live-match-status');
@@ -561,6 +561,7 @@
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 productName,
+                                productImage,
                                 offers: multiOffers,
                                 aliexpressTrackingId: aliProg?.affiliateTag || 'default',
                                 ebayCampaignId: ebayProg?.affiliateTag || '',
@@ -569,41 +570,92 @@
                         });
                         const cmpData = await cmpRes.json().catch(() => null);
                         if (!cmpData?.ok || !Array.isArray(cmpData.offers) || !pendingGeneratedProduct) {
-                            if (liveStatus) liveStatus.textContent = '💡 Aucune correspondance API automatique supplémentaire — cochez une plateforme uniquement si vous avez vérifié le produit exact.';
+                            if (liveStatus) liveStatus.textContent = '💡 Aucune correspondance API automatique supplémentaire — cochez une plateforme uniquement si vous avez vérifié le produit.';
                             return;
                         }
+                        window.__jeoahOfferAlternatives = {};
+                        window.selectPendingOfferVariant = function (offerIdx, altIdx) {
+                            const alts = window.__jeoahOfferAlternatives?.[offerIdx] || [];
+                            const chosen = alts[altIdx];
+                            if (!chosen || !pendingGeneratedProduct?.offers?.[offerIdx]) return;
+                            const off = pendingGeneratedProduct.offers[offerIdx];
+                            off.price = chosen.price || off.price;
+                            off.title = chosen.title || off.title;
+                            off.imageUrl = chosen.imageUrl || off.imageUrl;
+                            off.url = chosen.url || off.url;
+                            off.enabled = true;
+                            const chk = document.getElementById(`pending-offer-chk-${offerIdx}`);
+                            const pInp = document.getElementById(`pending-offer-price-${offerIdx}`);
+                            const uInp = document.getElementById(`pending-offer-url-${offerIdx}`);
+                            const aLink = document.getElementById(`pending-offer-link-${offerIdx}`);
+                            if (chk) chk.checked = true;
+                            if (pInp && chosen.price) pInp.value = chosen.price;
+                            if (uInp && chosen.url) uInp.value = chosen.url;
+                            if (aLink && chosen.url) aLink.href = chosen.url;
+                            document.querySelectorAll(`[data-offer-alt-group="${offerIdx}"]`).forEach((btn, i) => {
+                                btn.classList.toggle('ring-2', i === altIdx);
+                                btn.classList.toggle('ring-emerald-500', i === altIdx);
+                                btn.classList.toggle('bg-emerald-50', i === altIdx);
+                            });
+                        };
+
+                        const lensUrl = (typeof productImage === 'string' && productImage.startsWith('http'))
+                            ? `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(productImage)}`
+                            : '';
                         let foundCount = 0;
                         cmpData.offers.forEach((enr, idx) => {
                             if (idx === 0) return;
                             const matchBox = document.getElementById(`pending-offer-api-match-${idx}`);
-                            if (enr.liveApi && enr.price) {
+                            const aLink = document.getElementById(`pending-offer-link-${idx}`);
+                            if (enr.liveApi && (enr.price || enr.imageUrl)) {
                                 foundCount++;
-                                pendingGeneratedProduct.offers[idx].price = enr.price;
+                                if (enr.price) pendingGeneratedProduct.offers[idx].price = enr.price;
                                 if (enr.title) pendingGeneratedProduct.offers[idx].title = enr.title;
                                 if (enr.imageUrl) pendingGeneratedProduct.offers[idx].imageUrl = enr.imageUrl;
                                 if (enr.url) pendingGeneratedProduct.offers[idx].url = enr.url;
                                 const pInp = document.getElementById(`pending-offer-price-${idx}`);
                                 const uInp = document.getElementById(`pending-offer-url-${idx}`);
-                                const aLink = document.getElementById(`pending-offer-link-${idx}`);
-                                if (pInp && !pInp.value) pInp.value = enr.price;
+                                if (pInp && !pInp.value && enr.price) pInp.value = enr.price;
                                 if (uInp && !uInp.value && enr.url) uInp.value = enr.url;
                                 if (aLink && enr.url) aLink.href = enr.url;
+                                const alts = Array.isArray(enr.alternatives) && enr.alternatives.length ? enr.alternatives : [enr];
+                                window.__jeoahOfferAlternatives[idx] = alts;
                                 if (matchBox) {
                                     matchBox.classList.remove('hidden');
-                                    const brandMsg = enr.sameBrand
-                                        ? `<strong class="text-emerald-700">✅ Produit correspondant trouvé sur ${enr.platform} (${enr.price}) :</strong>`
-                                        : `<strong class="text-amber-800">💡 Marque différente / modèle similaire disponible sur ${enr.platform} (${enr.price}) — cochez si vous souhaitez le mettre en comparaison :</strong>`;
-                                    matchBox.innerHTML = `${enr.imageUrl ? `<img src="${enr.imageUrl}" alt="" class="w-11 h-11 rounded-lg object-cover border border-indigo-200 bg-white shrink-0">` : ''}<div class="min-w-0">${brandMsg}<span class="block text-slate-600 truncate">${String(enr.title || '').replace(/</g, '&lt;')}</span></div>`;
+                                    matchBox.className = 'flex flex-col gap-2 bg-emerald-50/70 rounded-lg p-2.5 border border-emerald-200 text-[11px] text-slate-700';
+                                    const badgeText = enr.sameBrand
+                                        ? `✅ Même produit trouvé sur ${enr.platform} (${enr.price || 'prix vérifié'})`
+                                        : `✅ Produit similaire trouvé par JEOAH${enr.usedVision ? ' (analyse image + titre)' : ''} sur ${enr.platform} (${enr.price || ''}) — cochez ou cliquez sur la variante la plus proche :`;
+                                    const altsHtml = alts.map((alt, ai) => `
+                                        <button type="button" data-offer-alt-group="${idx}" onclick="selectPendingOfferVariant(${idx}, ${ai})"
+                                            class="flex items-center gap-2 p-1.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-400 text-left transition cursor-pointer ${ai === 0 ? 'ring-2 ring-emerald-500 bg-emerald-50' : ''}">
+                                            ${alt.imageUrl ? `<img src="${alt.imageUrl}" alt="" class="w-11 h-11 rounded-md object-contain border border-slate-200 bg-white shrink-0">` : ''}
+                                            <div class="min-w-0 flex-1">
+                                                <span class="block font-extrabold text-indigo-800">${alt.price || ''}</span>
+                                                <span class="block text-[10px] text-slate-600 line-clamp-2">${String(alt.title || '').replace(/</g, '&lt;')}</span>
+                                            </div>
+                                        </button>
+                                    `).join('');
+                                    matchBox.innerHTML = `<strong class="text-emerald-800">${badgeText}</strong><div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${altsHtml}</div>`;
                                 }
-                            } else if (matchBox) {
-                                matchBox.classList.remove('hidden');
-                                matchBox.innerHTML = `<span class="text-slate-500">ℹ️ JEOAH n'a pas vérifié automatiquement cette marque sur <strong>${enr.platform}</strong> — laissez décoché pour ne pas afficher une mauvaise marque ou une image dupliquée.</span>`;
+                            } else {
+                                if (aLink && enr.optimizedSearchUrl) aLink.href = enr.optimizedSearchUrl;
+                                if (matchBox) {
+                                    matchBox.classList.remove('hidden');
+                                    const lensBtn = lensUrl
+                                        ? ` <a href="${lensUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold hover:bg-indigo-200">📷 Chercher par image</a>`
+                                        : '';
+                                    const reason = enr.noPublicApi
+                                        ? `<strong>${enr.platform}</strong> n'offre pas d'API prix en direct — cliquez sur <strong>« 🔍 Voir sur ${enr.platform} »</strong> (recherche optimisée par JEOAH${cmpData.optimizedQuery ? ` : « ${String(cmpData.optimizedQuery).replace(/</g, '&lt;')} »` : ''}) puis collez le lien trouvé.`
+                                        : `Aucune offre automatique trouvée sur <strong>${enr.platform}</strong> — utilisez <strong>« 🔍 Voir sur ${enr.platform} »</strong> puis collez le lien trouvé.`;
+                                    matchBox.innerHTML = `<span class="text-slate-600">💡 ${reason}${lensBtn}</span>`;
+                                }
                             }
                         });
                         if (liveStatus) {
                             liveStatus.textContent = foundCount > 0
-                                ? `✨ JEOAH a trouvé ${foundCount} offre(s) vérifiée(s) par API avec leur vraie photo et prix — cochez celles que vous souhaitez afficher en comparaison.`
-                                : '💡 Aucune autre plateforme n’a renvoyé d’offre vérifiée automatiquement : publiez uniquement votre offre principale pour une vitrine 100 % exacte (ou renseignez manuellement un lien vérifié).';
+                                ? `✨ JEOAH${cmpData.usedVision ? ' (analyse image + titre)' : ''} a trouvé ${foundCount} plateforme(s) avec produits similaires, photos et prix réels — cliquez sur la variante souhaitée pour l'inclure en comparaison.`
+                                : `💡 JEOAH a optimisé vos liens de recherche (« ${cmpData.optimizedQuery || productName.slice(0, 30)} ») — cliquez sur « 🔍 Voir sur ... » ou « 📷 Chercher par image » pour ajouter un lien comparatif.`;
                         }
                     } catch (_) {
                         if (liveStatus) liveStatus.textContent = '💡 Vérification API terminée — laissez décoché toute plateforme non vérifiée.';
