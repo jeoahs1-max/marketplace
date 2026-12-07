@@ -313,12 +313,19 @@
                     }
 
                     const hasImg = Boolean(document.getElementById('product-image-input').value.trim());
+                    const priceEl = document.getElementById('product-price-input');
+                    const hasPrice = Boolean(priceEl && priceEl.value.trim());
+                    if (priceEl) {
+                        priceEl.classList.toggle('border-amber-400', !hasPrice);
+                        priceEl.classList.toggle('bg-amber-50/40', !hasPrice);
+                    }
+                    const priceHint = !hasPrice ? ` <span class="text-amber-700 font-semibold">(⚠️ Indiquez aussi le prix ${detectedPlatform} dans la case Prix pour l'afficher sur le site)</span>` : '';
                     const dbgInfo = (!hasImg && metadata.debug)
                         ? `<br><span class="text-[11px] text-slate-500">Diagnostic : ${[metadata.debug.productId ? 'ID ' + metadata.debug.productId : 'ID produit introuvable', metadata.debug.apiError, metadata.debug.amzTokenErr, metadata.debug.pageError, metadata.debug.resolveError].filter(Boolean).join(' • ')}</span>`
                         : '';
                     status.innerHTML = (hasImg
-                        ? `✅ <strong>Proposition de JEOAH prête (${detectedPlatform}) !</strong> Vérifiez les champs puis cliquez sur <strong>« Générer le Lien »</strong>.`
-                        : `💡 <strong>JEOAH a préparé le titre et le slogan (${detectedPlatform}) !</strong> ${detectedPlatform} bloque l'image automatique : importez la photo juste à droite avec le bouton <strong>« Photo »</strong> puis cliquez sur <strong>« Générer le Lien »</strong>.`) + dbgInfo;
+                        ? `✅ <strong>Proposition de JEOAH prête (${detectedPlatform}) !</strong> Vérifiez les champs puis cliquez sur <strong>« Générer le Lien »</strong>.${priceHint}`
+                        : `💡 <strong>JEOAH a préparé le titre et le slogan (${detectedPlatform}) !</strong> ${detectedPlatform} bloque l'image automatique : importez la photo juste à droite avec le bouton <strong>« Photo »</strong> puis cliquez sur <strong>« Générer le Lien »</strong>.${priceHint}`) + dbgInfo;
                     status.className = hasImg ? 'mt-2 text-sm text-emerald-700' : 'mt-2 text-sm text-amber-800';
                 } catch (error) {
                     if (requestId !== metadataRequestId) return;
@@ -613,6 +620,10 @@
                                 if (enr.title) pendingGeneratedProduct.offers[idx].title = enr.title;
                                 if (enr.imageUrl) pendingGeneratedProduct.offers[idx].imageUrl = enr.imageUrl;
                                 if (enr.url) pendingGeneratedProduct.offers[idx].url = enr.url;
+                                // Auto-inclure l'offre trouvée par JEOAH (l'utilisateur peut toujours décocher ou changer de variante)
+                                pendingGeneratedProduct.offers[idx].enabled = true;
+                                const chk = document.getElementById(`pending-offer-chk-${idx}`);
+                                if (chk) chk.checked = true;
                                 const pInp = document.getElementById(`pending-offer-price-${idx}`);
                                 const uInp = document.getElementById(`pending-offer-url-${idx}`);
                                 if (pInp && !pInp.value && enr.price) pInp.value = enr.price;
@@ -624,8 +635,8 @@
                                     matchBox.classList.remove('hidden');
                                     matchBox.className = 'flex flex-col gap-2 bg-emerald-50/70 rounded-lg p-2.5 border border-emerald-200 text-[11px] text-slate-700';
                                     const badgeText = enr.sameBrand
-                                        ? `✅ Même produit trouvé sur ${enr.platform} (${enr.price || 'prix vérifié'})`
-                                        : `✅ Produit similaire trouvé par JEOAH${enr.usedVision ? ' (analyse image + titre)' : ''} sur ${enr.platform} (${enr.price || ''}) — cochez ou cliquez sur la variante la plus proche :`;
+                                        ? `✅ Même produit trouvé & inclus automatiquement sur ${enr.platform} (${enr.price || 'prix vérifié'})`
+                                        : `✅ Produit similaire trouvé & inclus automatiquement par JEOAH${enr.usedVision ? ' (image + titre)' : ''} sur ${enr.platform} (${enr.price || ''}) — cliquez sur une autre variante ou décochez si besoin :`;
                                     const altsHtml = alts.map((alt, ai) => `
                                         <button type="button" data-offer-alt-group="${idx}" onclick="selectPendingOfferVariant(${idx}, ${ai})"
                                             class="flex items-center gap-2 p-1.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-400 text-left transition cursor-pointer ${ai === 0 ? 'ring-2 ring-emerald-500 bg-emerald-50' : ''}">

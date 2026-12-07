@@ -551,13 +551,17 @@
               </div>
             </div>
             <div class="px-3 pb-3">
-              ${hasOffers ? `
+              ${hasOffers && p.offers.length > 1 ? `
                 <button type="button" onclick="openCompareModal('${esc(p.id)}')" class="cursor-pointer block w-full py-1.5 rounded-lg bg-purple-50 hover:bg-purple-700 text-purple-800 hover:text-white font-bold text-[11px] text-center transition">
                   Comparer (${p.offers.length}) ›
                 </button>
+              ` : hasOffers && p.offers.length === 1 ? `
+                <a href="${esc(p.offers[0].url || p.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] text-center transition shadow-sm">
+                  ⚡ Acheter maintenant ›
+                </a>
               ` : `
-                <button type="button" onclick="openProductDetailModal('${esc(p.id)}')" class="cursor-pointer w-full py-1.5 rounded-lg bg-purple-50 hover:bg-purple-700 text-purple-800 hover:text-white font-bold text-[11px] text-center transition">
-                  Voir &amp; Acheter ›
+                <button type="button" onclick="openProductDetailModal('${esc(p.id)}')" class="cursor-pointer w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] text-center transition shadow-sm">
+                  ⚡ Acheter maintenant ›
                 </button>
               `}
             </div>
@@ -709,9 +713,13 @@
                 </div>
               ` : ''}
 
-              ${hasOffers ? `
+              ${hasOffers && prod.offers.length > 1 ? `
                 <div class="pt-2">
                   <button type="button" onclick="document.getElementById('product-detail-modal').remove(); openCompareModal('${esc(prod.id)}')" class="w-full py-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-sm shadow">Comparer les ${prod.offers.length} offres partenaires ›</button>
+                </div>
+              ` : hasOffers && prod.offers.length === 1 ? `
+                <div class="pt-2">
+                  <a href="${esc(prod.offers[0].url || prod.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-sm text-center shadow">⚡ Acheter maintenant sur ${esc(prod.offers[0].platform || 'la plateforme')} ›</a>
                 </div>
               ` : `
                 <div class="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3 text-xs">
@@ -797,13 +805,13 @@
               ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
             </div>
             <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
-              <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
+              <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
             </div>
-            <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(prod.name)}</p>
+            <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(offer.title || prod.name)}</p>
             <p class="text-sm font-black text-purple-800 mt-1">${esc(offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›')}</p>
           </div>
           <a href="${esc(offer.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
-            Voir sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
+            ⚡ Acheter sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
           </a>
         </div>
       `).join('');
@@ -830,7 +838,7 @@
       fetch('/api/compare-prices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productName: prod.name || '', offers })
+        body: JSON.stringify({ productName: prod.name || '', productImage: prod.imageUrl || prod.image || '', offers })
       })
         .then(r => r.json())
         .then(d => {

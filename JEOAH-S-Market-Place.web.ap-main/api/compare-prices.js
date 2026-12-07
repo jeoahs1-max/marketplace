@@ -55,8 +55,10 @@ function buildLocalFallbackQueries(productName) {
 
 // Analyse visuelle + sémantique JEOAH (image du produit + titre) pour trouver des produits similaires même d'une autre marque
 async function extractVisualSearchPlan(productName, productImage) {
+  const isGenericTitle = /^(produit recommand|offre |sélection )/i.test(String(productName || '').trim());
+  const effectiveTitle = isGenericTitle ? '' : String(productName || '').trim();
   const fallback = {
-    queries: buildLocalFallbackQueries(productName),
+    queries: effectiveTitle ? buildLocalFallbackQueries(effectiveTitle) : [],
     coreKeywords: [],
     excludeWords: [],
     usedVision: false
@@ -72,13 +74,13 @@ async function extractVisualSearchPlan(productName, productImage) {
   const userContent = [
     {
       type: 'text',
-      text: `Produit à retrouver sur d'autres sites e-commerce (AliExpress, Amazon, eBay, Shein), MÊME SI LA MARQUE EST DIFFÉRENTE.\nTitre : "${String(productName || '').slice(0, 220)}"\nRéponds STRICTEMENT en JSON valide (sans markdown) avec :\n{\n  "queries": ["requête anglaise courte 2-4 mots très précise SANS marque", "requête visuelle 2-4 mots décrivant l'objet visible sur l'image", "requête anglaise simple 2 mots catégorie produit"],\n  "coreKeywords": ["2 à 4 mots clés indispensables du vrai produit en anglais"],\n  "excludeWords": ["mots d'accessoires hors-sujet à éviter, ex: case, bag, cover, lamp, cable"]\n}`
+      text: `Produit à retrouver sur d'autres sites e-commerce (AliExpress, Amazon, eBay, Shein), MÊME SI LA MARQUE EST DIFFÉRENTE.\n${effectiveTitle ? `Titre : "${effectiveTitle.slice(0, 220)}"` : "Aucun titre précis fourni : identifie EXACTEMENT le produit principal visible sur l'image (type d'objet, usage, matière, ensemble)."}\nRéponds STRICTEMENT en JSON valide (sans markdown) avec :\n{\n  "queries": ["requête anglaise courte 2-4 mots très précise SANS marque", "requête visuelle 2-4 mots décrivant l'objet exact visible sur l'image", "requête anglaise simple 2-3 mots catégorie produit"],\n  "coreKeywords": ["2 à 4 mots clés indispensables du vrai produit en anglais"],\n  "excludeWords": ["mots d'accessoires ou objets hors-sujet à éviter, ex: case, bag, cover, lamp, sharpener, cable"]\n}`
     }
   ];
   if (hasImage) {
     userContent.push({
       type: 'image_url',
-      image_url: { url: productImage, detail: 'low' }
+      image_url: { url: productImage, detail: isGenericTitle ? 'high' : 'low' }
     });
   }
 

@@ -402,17 +402,36 @@ function getAmazonProductImage(html) {
 }
 
 function getAmazonPrice(html) {
-  // Prix Amazon avec centimes
-  const priceWhole = html.match(/<span[^>]+class=["'][^"']*a-price-whole[^"']*["'][^>]*>([\d\s,.]+)<\/span>/i);
-  const priceFraction = html.match(/<span[^>]+class=["'][^"']*a-price-fraction[^"']*["'][^>]*>([\d]+)<\/span>/i);
-  if (priceWhole?.[1]) {
-    const frac = priceFraction?.[1] ? `.${priceFraction[1]}` : '';
-    return `$${priceWhole[1].trim()}${frac}`;
+  // 1. Blocs JSON / hidden input officiels Amazon (fiables même avec balises imbriquées)
+  const jsonPrice =
+    html.match(/id=["']twister-plus-price-data-price["'][^>]+value=["'](\d+(?:\.\d{1,2})?)["']/i) ||
+    html.match(/"priceAmount"\s*:\s*(\d+(?:\.\d{1,2})?)/i) ||
+    html.match(/"buyingPrice"\s*:\s*(\d+(?:\.\d{1,2})?)/i) ||
+    html.match(/"displayPrice"\s*:\s*"([€$£]\s*\d[\d,.]*)"/i);
+  if (jsonPrice?.[1]) {
+    const raw = jsonPrice[1].trim();
+    const num = parseFloat(raw.replace(/[^0-9.]/g, '')) || 0;
+    if (num > 0) return raw.startsWith('$') || raw.startsWith('€') || raw.startsWith('£') ? raw : `$${num.toFixed(2)}`;
   }
 
-  const offscreenPrice = html.match(/<span[^>]+class=["'][^"']*a-offscreen[^"']*["'][^>]*>([^<]+)<\/span>/i) ||
+  // 2. a-offscreen dans corePriceDisplay / priceToPay / apexPriceToPay
+  const coreBlock = html.match(/(?:corePriceDisplay|priceToPay|apexPriceToPay)[\s\S]{0,600}?<span[^>]+class=["'][^"']*a-offscreen[^"']*["'][^>]*>([^<]+)<\/span>/i);
+  if (coreBlock?.[1] && /\d/.test(coreBlock[1])) {
+    return coreBlock[1].trim();
+  }
+
+  // 3. Prix Amazon avec centimes (gère <span class="a-price-decimal">.</span> imbriqué)
+  const priceWhole = html.match(/<span[^>]+class=["'][^"']*a-price-whole[^"']*["'][^>]*>([\d\s,]+)(?:<span[^>]*>[.,]<\/span>)?<\/span>/i);
+  const priceFraction = html.match(/<span[^>]+class=["'][^"']*a-price-fraction[^"']*["'][^>]*>([\d]+)<\/span>/i);
+  if (priceWhole?.[1]) {
+    const whole = priceWhole[1].replace(/[^0-9]/g, '');
+    const frac = priceFraction?.[1] ? `.${priceFraction[1].replace(/[^0-9]/g, '').slice(0, 2)}` : '.00';
+    if (whole) return `$${whole}${frac}`;
+  }
+
+  const offscreenPrice = html.match(/<span[^>]+class=["'][^"']*a-offscreen[^"']*["'][^>]*>\s*([€$£]\s*[\d,.]+)\s*<\/span>/i) ||
                          html.match(/id=["']priceblock_[^"']+["'][^>]*>([^<]+)<\/span>/i) ||
-                         html.match(/class=["']a-color-price["'][^>]*>([^<]+)<\/span>/i);
+                         html.match(/class=["']a-color-price["'][^>]*>\s*([€$£]\s*[\d,.]+)\s*<\/span>/i);
   if (offscreenPrice?.[1]) {
     return offscreenPrice[1].trim();
   }
