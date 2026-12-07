@@ -34,7 +34,7 @@
             <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                 <div>
                     <h2 id="currency-title" class="text-xl font-bold">Convertisseur de devises</h2>
-                    <p class="mt-1 text-sm text-slate-600">Estimation indicative avant paiement. Le paiement Stripe
+                    <p class="mt-1 text-sm text-slate-600">Estimation indicative avant paiement. Le paiement par carte (Fygaro / PayPal)
                         reste traité en USD.</p>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-3">
@@ -170,10 +170,10 @@
         fetch('https://open.er-api.com/v6/latest/USD').then(response => response.json()).then(data => {
             if (data.result === 'success' && data.rates) {
                 currencyRates = { USD: 1, EUR: data.rates.EUR, HTG: data.rates.HTG, CAD: data.rates.CAD, GBP: data.rates.GBP };
-                currencyRateStatus.textContent = `Taux du jour récupéré le ${new Date().toLocaleDateString('fr-FR')}. Le paiement Stripe reste traité en USD.`;
+                currencyRateStatus.textContent = `Taux du jour récupéré le ${new Date().toLocaleDateString('fr-FR')}. Le paiement par carte (Fygaro / PayPal) reste traité en USD.`;
                 renderCurrencyTable();
             }
-        }).catch(() => { currencyRateStatus.textContent = 'Taux indicatifs hors ligne. Le paiement Stripe reste traité en USD.'; });
+        }).catch(() => { currencyRateStatus.textContent = 'Taux indicatifs hors ligne. Le paiement par carte (Fygaro / PayPal) reste traité en USD.'; });
         document.querySelectorAll('.plan-button').forEach(button => button.addEventListener('click', () => {
             const plan = button.dataset.plan;
             localStorage.setItem('jeoahs_selected_plan', plan);

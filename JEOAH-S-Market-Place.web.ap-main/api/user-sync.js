@@ -152,40 +152,35 @@ module.exports = async (req, res) => {
       if (plannedProductCount) payload.plannedProductCount = String(plannedProductCount).slice(0, 40);
       if (notificationChannel) payload.notificationChannel = String(notificationChannel).slice(0, 30);
 
+      const isDefaultLogo = (v) => {
+        const s = String(v || '').trim().toLowerCase();
+        return !s || s === '/public/assets/logo.png' || s.endsWith('/assets/logo.png');
+      };
+      const mergeStorefront = (prevObj, nextObj) => {
+        const merged = { ...(prevObj || {}), ...(nextObj || {}), updatedAt: new Date().toISOString() };
+        if (prevObj?.profilePictureUrl && !isDefaultLogo(prevObj.profilePictureUrl) && isDefaultLogo(nextObj?.profilePictureUrl)) {
+          merged.profilePictureUrl = prevObj.profilePictureUrl;
+        }
+        if (prevObj?.heroImageUrl && !isDefaultLogo(prevObj.heroImageUrl) && isDefaultLogo(nextObj?.heroImageUrl)) {
+          merged.heroImageUrl = prevObj.heroImageUrl;
+        }
+        return merged;
+      };
+
       const roleNorm = String(storefrontRole || '').toLowerCase();
       if (storefront_vendeur && typeof storefront_vendeur === 'object') {
-        payload.storefront_vendeur = {
-          ...(existing.storefront_vendeur || {}),
-          ...storefront_vendeur,
-          updatedAt: new Date().toISOString()
-        };
+        payload.storefront_vendeur = mergeStorefront(existing.storefront_vendeur, storefront_vendeur);
       }
       if (storefront_affilie && typeof storefront_affilie === 'object') {
-        payload.storefront_affilie = {
-          ...(existing.storefront_affilie || {}),
-          ...storefront_affilie,
-          updatedAt: new Date().toISOString()
-        };
+        payload.storefront_affilie = mergeStorefront(existing.storefront_affilie, storefront_affilie);
       }
       if (storefront && typeof storefront === 'object') {
         if (roleNorm === 'vendeur') {
-          payload.storefront_vendeur = {
-            ...(existing.storefront_vendeur || {}),
-            ...storefront,
-            updatedAt: new Date().toISOString()
-          };
+          payload.storefront_vendeur = mergeStorefront(existing.storefront_vendeur, storefront);
         } else if (roleNorm === 'affilie') {
-          payload.storefront_affilie = {
-            ...(existing.storefront_affilie || {}),
-            ...storefront,
-            updatedAt: new Date().toISOString()
-          };
+          payload.storefront_affilie = mergeStorefront(existing.storefront_affilie, storefront);
         } else {
-          payload.storefront = {
-            ...(existing.storefront || {}),
-            ...storefront,
-            updatedAt: new Date().toISOString()
-          };
+          payload.storefront = mergeStorefront(existing.storefront, storefront);
         }
       }
 

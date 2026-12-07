@@ -83,10 +83,10 @@
                 <!-- Choix du moyen de paiement -->
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h2 id="i18n-step2-title" class="text-base font-extrabold text-slate-900">2. Choisissez votre moyen de paiement</h2>
-                    <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <button type="button" id="method-card" onclick="selectMethod('card')" class="cursor-pointer rounded-xl border-2 border-indigo-600 bg-indigo-50/70 p-3 text-center font-bold text-xs text-indigo-950 transition">
                             <i class="fas fa-credit-card block text-xl mb-1 text-indigo-600"></i>
-                            <span id="i18n-method-card">Carte Bancaire</span>
+                            <span id="i18n-method-card">Fygaro / PayPal (Carte)</span>
                         </button>
                         <button type="button" id="method-paypal" onclick="selectMethod('paypal')" class="hidden cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-sky-500 transition">
                             <i class="fab fa-paypal block text-xl mb-1 text-sky-600"></i>
@@ -96,7 +96,7 @@
                             <i class="fas fa-globe block text-xl mb-1 text-emerald-600"></i>
                             Wise
                         </button>
-                        <button type="button" id="method-payoneer" onclick="selectMethod('payoneer')" class="cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-orange-500 transition">
+                        <button type="button" id="method-payoneer" onclick="selectMethod('payoneer')" class="hidden cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-orange-500 transition">
                             <i class="fas fa-building-columns block text-xl mb-1 text-orange-600"></i>
                             Payoneer
                         </button>
@@ -652,8 +652,9 @@
         }
 
         window.selectMethod = function (method) {
+            if (method === 'wise' || method === 'payoneer' || method === 'paypal') method = 'card';
             selectedMethod = method;
-            ['card', 'paypal', 'wise', 'payoneer', 'moncash', 'natcash'].forEach(m => {
+            ['card', 'moncash', 'natcash'].forEach(m => {
                 const btn = document.getElementById(`method-${m}`);
                 if (!btn) return;
                 if (m === method) {
@@ -661,6 +662,10 @@
                 } else {
                     btn.className = 'cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 transition';
                 }
+            });
+            ['paypal', 'wise', 'payoneer'].forEach(m => {
+                const btn = document.getElementById(`method-${m}`);
+                if (btn) btn.classList.add('hidden');
             });
             const isCard = method === 'card';
             const isPayPal = method === 'paypal';

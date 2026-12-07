@@ -90,7 +90,7 @@
             bio: isVendorPage ? 'Bienvenue sur ma boutique vendeur officielle JEOAH\'S Market Place.' : 'Bienvenue sur ma vitrine affiliée officielle JEOAH\'S Market Place.',
             aboutDetails: 'Découvrez ma sélection d\'articles vérifiés et recommandés sur JEOAH\'S Market Place.',
             avatar: '/public/assets/logo.png',
-            heroImage: '/public/assets/logo.png',
+            heroImage: '',
             role: currentPageRole,
             category: isVendorPage ? 'Boutique Vendeur' : 'Sélection Affilié',
             location: 'Haïti / International',
@@ -106,6 +106,59 @@
         let sortMode = 'popular';
 
         const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        function isDefaultLogoUrl(u) {
+            const s = String(u || '').trim().toLowerCase();
+            return !s || s === '/public/assets/logo.png' || s.endsWith('/assets/logo.png') || s === 'public/assets/logo.png';
+        }
+        function isValidMediaUrl(u) {
+            const s = String(u || '').trim();
+            return s.startsWith('http') || s.startsWith('data:image/') || s.startsWith('/');
+        }
+        function pickPreferredMedia(incoming, current) {
+            if (isValidMediaUrl(incoming) && !isDefaultLogoUrl(incoming)) return incoming;
+            if (isValidMediaUrl(current) && !isDefaultLogoUrl(current)) return current;
+            return incoming || current || '';
+        }
+        function updateStoreHeroShowcase() {
+            const box = document.getElementById('store-hero-showcase-box');
+            const imgEl = document.getElementById('store-hero-showcase-img');
+            const emptyBtn = document.getElementById('store-hero-empty-btn');
+            const editBtn = document.getElementById('store-hero-edit-btn');
+            if (!box || !imgEl) return;
+
+            let chosenImg = '';
+            if (isValidMediaUrl(storeData.heroImage) && !isDefaultLogoUrl(storeData.heroImage)) {
+                chosenImg = storeData.heroImage;
+            } else if (Array.isArray(storeProducts) && storeProducts.length) {
+                for (const p of storeProducts) {
+                    const cand = (Array.isArray(p?.images) && p.images[0]) || p?.imageUrl || p?.image || '';
+                    if (isValidMediaUrl(cand) && !isDefaultLogoUrl(cand)) {
+                        chosenImg = cand;
+                        break;
+                    }
+                }
+            }
+
+            if (chosenImg) {
+                box.classList.remove('hidden');
+                imgEl.src = chosenImg;
+                imgEl.alt = storeData.name || 'Vitrine';
+                imgEl.classList.remove('hidden');
+                imgEl.className = 'h-44 sm:h-52 w-full max-w-[260px] object-cover rounded-2xl shadow-2xl border-2 border-white/40 bg-white/10';
+                if (emptyBtn) {
+                    emptyBtn.classList.add('hidden');
+                    emptyBtn.dataset.visitor = isOwner ? '' : '1';
+                }
+                if (editBtn) editBtn.classList.toggle('hidden', !isOwner);
+            } else if (isOwner) {
+                box.classList.remove('hidden');
+                imgEl.classList.add('hidden');
+                if (editBtn) editBtn.classList.add('hidden');
+                if (emptyBtn) emptyBtn.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
 
         window.shareStore = function () {
             if (navigator.clipboard) {
@@ -267,7 +320,7 @@
                             <div class="rounded-xl border border-pink-200 bg-pink-50/40 p-3 space-y-2">
                                 <label class="block font-bold text-slate-700">Image bannière vedette</label>
                                 <input id="cust-hero-file" type="file" accept="image/*" class="block w-full text-[11px] text-slate-700 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-pink-600 file:text-white hover:file:bg-pink-700 cursor-pointer">
-                                <input id="cust-store-hero" type="text" value="${esc(storeData.heroImage)}" placeholder="Ou collez une URL d'image..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-[11px] text-slate-800 bg-white">
+                                <input id="cust-store-hero" type="text" value="${esc(isDefaultLogoUrl(storeData.heroImage) ? '' : storeData.heroImage)}" placeholder="Ou collez une URL d'image..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-[11px] text-slate-800 bg-white">
                             </div>
                         </div>
                         <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -292,8 +345,8 @@
                 const compressed = await compressImageToDataUrl(file, 640, 0.78);
                 const input = document.getElementById('cust-store-hero');
                 if (input) input.value = compressed;
-                const heroImg = document.getElementById('store-hero-showcase-img');
-                if (heroImg) heroImg.src = compressed;
+                storeData.heroImage = compressed;
+                updateStoreHeroShowcase();
             });
             document.getElementById('store-customize-form').addEventListener('submit', async (ev) => {
                 ev.preventDefault();
@@ -304,7 +357,8 @@
                 storeData.location = document.getElementById('cust-store-location').value.trim() || storeData.location;
                 storeData.hours = document.getElementById('cust-store-hours').value.trim() || storeData.hours;
                 storeData.avatar = document.getElementById('cust-store-avatar').value.trim() || storeData.avatar;
-                storeData.heroImage = document.getElementById('cust-store-hero').value.trim() || storeData.heroImage;
+                const heroInputVal = document.getElementById('cust-store-hero').value.trim();
+                storeData.heroImage = heroInputVal ? heroInputVal : (isDefaultLogoUrl(storeData.heroImage) ? '' : storeData.heroImage);
 
                 storeData.role = currentPageRole;
                 const submitBtn = document.querySelector('#store-customize-form button[type="submit"]');
@@ -777,10 +831,7 @@
             if (storeData.avatar && (storeData.avatar.startsWith('http') || storeData.avatar.startsWith('data:image/') || storeData.avatar.startsWith('/'))) {
                 document.getElementById('store-avatar-img').src = storeData.avatar;
             }
-            if (storeData.heroImage && (storeData.heroImage.startsWith('http') || storeData.heroImage.startsWith('data:image/') || storeData.heroImage.startsWith('/'))) {
-                const heroImgEl = document.getElementById('store-hero-showcase-img');
-                if (heroImgEl) heroImgEl.src = storeData.heroImage;
-            }
+            updateStoreHeroShowcase();
 
             // Compteurs 100 % réels (zéro chiffre fictif)
             const realNotifs = JSON.parse(localStorage.getItem('jeoahs_notifications') || '[]').length;
@@ -847,8 +898,8 @@
                             storeData.name = sf.storeName || storeData.name;
                             storeData.bio = sf.bio || storeData.bio;
                             storeData.aboutDetails = sf.aboutDetails || storeData.bio;
-                            storeData.avatar = sf.profilePictureUrl || storeData.avatar;
-                            storeData.heroImage = sf.heroImageUrl || storeData.heroImage;
+                            storeData.avatar = pickPreferredMedia(sf.profilePictureUrl, storeData.avatar) || '/public/assets/logo.png';
+                            storeData.heroImage = pickPreferredMedia(sf.heroImageUrl, storeData.heroImage);
                             storeData.location = sf.location || storeData.location;
                             storeData.category = sf.category || storeData.category;
                             storeData.hours = sf.hours || storeData.hours;
@@ -892,8 +943,8 @@
                             storeData.name = sf.storeName || storeData.name;
                             storeData.bio = sf.bio || storeData.bio;
                             storeData.aboutDetails = sf.aboutDetails || storeData.bio;
-                            storeData.avatar = sf.profilePictureUrl || storeData.avatar;
-                            storeData.heroImage = sf.heroImageUrl || storeData.heroImage;
+                            storeData.avatar = pickPreferredMedia(sf.profilePictureUrl, storeData.avatar) || '/public/assets/logo.png';
+                            storeData.heroImage = pickPreferredMedia(sf.heroImageUrl, storeData.heroImage);
                             storeData.location = sf.location || storeData.location;
                             storeData.category = sf.category || storeData.category;
                             storeData.hours = sf.hours || storeData.hours;
@@ -972,7 +1023,11 @@
 
             // Conserver uniquement les vrais produits ajoutés (sans doublons)
             storeProducts = [...Array.from(dedupByName.values()), ...DEFAULT_STORE_PRODUCTS];
+            updateStoreHeroShowcase();
             renderProductGrids();
+            if (typeof window.applySiteTranslations === 'function') {
+                window.applySiteTranslations(localStorage.getItem('jeoahs-lang') || 'fr');
+            }
 
             if (urlParams.get('edit') === '1') {
                 openStoreCustomizeModal();
@@ -1126,13 +1181,24 @@
                 </div>
             </div>
 
-            <!-- Colonne Centrale : Photo / Logo Vitrine (3 cols) -->
-            <div class="lg:col-span-3 flex justify-center z-10">
-                <img id="store-hero-showcase-img"
-                    src="/public/assets/logo.png"
-                    alt="Vitrine JEOAH'S"
-                    onerror="this.onerror=null;this.src='/public/assets/logo.png'"
-                    class="h-44 sm:h-52 w-auto object-contain rounded-2xl shadow-2xl border-2 border-white/25 bg-white/95 p-3">
+            <!-- Colonne Centrale : Image Bannière / Produit Vedette de la Boutique (3 cols) -->
+            <div id="store-hero-showcase-box" class="lg:col-span-3 flex justify-center z-10 hidden">
+                <div class="relative inline-flex items-center justify-center w-full max-w-[260px]">
+                    <img id="store-hero-showcase-img"
+                        src=""
+                        alt="Vitrine"
+                        onerror="this.classList.add('hidden'); const b=document.getElementById('store-hero-empty-btn'); if(b && !b.dataset.visitor) b.classList.remove('hidden');"
+                        class="hidden h-44 sm:h-52 w-full max-w-[260px] object-cover rounded-2xl shadow-2xl border-2 border-white/40 bg-white/10">
+                    <button id="store-hero-edit-btn" type="button" onclick="openStoreCustomizeModal()" title="Changer mon image bannière"
+                        class="hidden absolute bottom-2 right-2 bg-white text-purple-800 w-9 h-9 rounded-full shadow-lg flex items-center justify-center hover:bg-purple-50 transition">
+                        <i class="fas fa-camera text-sm"></i>
+                    </button>
+                    <button id="store-hero-empty-btn" type="button" onclick="openStoreCustomizeModal()"
+                        class="hidden h-40 sm:h-48 w-full rounded-2xl border-2 border-dashed border-white/50 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white flex flex-col items-center justify-center gap-2 px-4 text-center transition cursor-pointer">
+                        <i class="fas fa-camera text-2xl text-pink-200"></i>
+                        <span class="text-xs font-bold">Ajouter mon image bannière</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Colonne Droite : Carte Statistiques Réelles (3 cols) -->
@@ -1320,7 +1386,12 @@
     <script>
         fetch('/public/footer.html').then(r => r.text()).then(html => {
             const container = document.getElementById('footer-container');
-            if (container) container.innerHTML = html;
+            if (container) {
+                container.innerHTML = html;
+                if (typeof window.applySiteTranslations === 'function') {
+                    window.applySiteTranslations(localStorage.getItem('jeoahs-lang') || 'fr');
+                }
+            }
         });
     </script>
     <script src="/public/jeoah-loader.js" defer></script>

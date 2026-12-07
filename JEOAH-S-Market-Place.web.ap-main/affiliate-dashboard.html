@@ -236,6 +236,7 @@
                     const compressed = canvas.toDataURL('image/jpeg', 0.8);
                     const imgInput = document.getElementById('product-image-input');
                     if (imgInput) imgInput.value = compressed;
+                    manualImageForUrl = document.getElementById('product-url-input')?.value?.trim() || '__manual__';
                     const status = document.getElementById('metadata-status');
                     if (status) {
                         status.textContent = '✅ Photo du produit importée et prête pour votre vitrine !';
@@ -249,63 +250,95 @@
 
         let metadataRequestId = 0;
         let pendingGeneratedProduct = null;
+        let lastAnalyzedUrl = '';
+        let activeMetadataPromise = null;
+        let activeMetadataUrl = '';
+        let manualImageForUrl = '';
 
-        window.loadProductMetadata = async function () {
+        window.loadProductMetadata = async function (forceRefresh = false) {
             const input = document.getElementById('product-url-input');
             const status = document.getElementById('metadata-status');
             const inputUrl = input.value.trim();
             if (!inputUrl) return;
+            if (!forceRefresh && activeMetadataPromise && activeMetadataUrl === inputUrl) {
+                return activeMetadataPromise;
+            }
+            const isNewUrl = Boolean(lastAnalyzedUrl && lastAnalyzedUrl !== inputUrl);
+            if (isNewUrl) {
+                // Réinitialiser les champs auto-remplis du lien précédent afin de toujours reconnaître le nouveau lien collé
+                ['product-name-input', 'product-hook-input', 'product-price-input', 'product-description-input'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
+                });
+                const imgEl = document.getElementById('product-image-input');
+                if (imgEl && manualImageForUrl !== inputUrl) imgEl.value = '';
+            }
+            lastAnalyzedUrl = inputUrl;
             const requestId = ++metadataRequestId;
             const detectedPlatform = detectPlatformName(inputUrl);
             status.textContent = `JEOAH analyse votre lien ${detectedPlatform} et prépare ses propositions...`;
             status.className = 'mt-2 text-sm font-semibold text-indigo-700';
-            try {
-                const response = await fetch('/api/product-metadata.js', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url: inputUrl })
-                });
-                const metadata = await response.json().catch(() => ({}));
-                if (requestId !== metadataRequestId) return;
+            activeMetadataUrl = inputUrl;
+            const runPromise = (async () => {
+                try {
+                    const response = await fetch('/api/product-metadata.js', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ url: inputUrl })
+                    });
+                    const metadata = await response.json().catch(() => ({}));
+                    if (requestId !== metadataRequestId) return;
 
-                const fields = [
-                    ['product-name-input', metadata.name],
-                    ['product-image-input', metadata.image],
-                    ['product-price-input', metadata.price],
-                    ['product-description-input', metadata.description]
-                ];
-                fields.forEach(([id, value]) => {
-                    const field = document.getElementById(id);
-                    if (value && field && !field.value.trim()) field.value = value;
-                });
+                    const fields = [
+                        ['product-name-input', metadata.name],
+                        ['product-image-input', manualImageForUrl === inputUrl ? '' : metadata.image],
+                        ['product-price-input', metadata.price],
+                        ['product-description-input', metadata.description]
+                    ];
+                    fields.forEach(([id, value]) => {
+                        const field = document.getElementById(id);
+                        if (value && field && (isNewUrl || forceRefresh || !field.value.trim())) {
+                            field.value = value;
+                        }
+                    });
 
-                const finalName = document.getElementById('product-name-input').value.trim() || `Offre ${detectedPlatform}`;
-                if (!document.getElementById('product-hook-input').value.trim()) {
-                    document.getElementById('product-hook-input').value = `🔥 Coup de cœur ${detectedPlatform} : ${finalName}`;
-                }
-                if (!document.getElementById('product-description-input').value.trim()) {
-                    document.getElementById('product-description-input').value = `Sélectionné par JEOAH sur ${detectedPlatform} : ${finalName}. Cliquez pour découvrir le meilleur prix et commander en toute confiance.`;
-                }
+                    const finalName = document.getElementById('product-name-input').value.trim() || `Offre ${detectedPlatform}`;
+                    const hookEl = document.getElementById('product-hook-input');
+                    if (hookEl && (isNewUrl || !hookEl.value.trim())) {
+                        hookEl.value = `🔥 Coup de cœur ${detectedPlatform} : ${finalName}`;
+                    }
+                    const descEl = document.getElementById('product-description-input');
+                    if (descEl && (isNewUrl || !descEl.value.trim())) {
+                        descEl.value = `Sélectionné par JEOAH sur ${detectedPlatform} : ${finalName}. Cliquez pour découvrir le meilleur prix et commander en toute confiance.`;
+                    }
 
-                const hasImg = Boolean(document.getElementById('product-image-input').value.trim());
-                const dbgInfo = (!hasImg && metadata.debug)
-                    ? `<br><span class="text-[11px] text-slate-500">Diagnostic : ${[metadata.debug.productId ? 'ID ' + metadata.debug.productId : 'ID produit introuvable', metadata.debug.apiError, metadata.debug.pageError, metadata.debug.resolveError].filter(Boolean).join(' • ')}</span>`
-                    : '';
-                status.innerHTML = (hasImg
-                    ? `✅ <strong>Proposition de JEOAH prête (${detectedPlatform}) !</strong> Vérifiez les champs puis cliquez sur <strong>« Générer le Lien »</strong>.`
-                    : `💡 <strong>JEOAH a préparé le titre et le slogan (${detectedPlatform}) !</strong> ${detectedPlatform} bloque l'image automatique : importez la photo juste à droite avec le bouton <strong>« Importer une photo »</strong> puis cliquez sur <strong>« Générer le Lien »</strong>.`) + dbgInfo;
-                status.className = hasImg ? 'mt-2 text-sm text-emerald-700' : 'mt-2 text-sm text-amber-800';
-            } catch (error) {
-                const finalName = document.getElementById('product-name-input').value.trim() || `Sélection ${detectedPlatform}`;
-                if (!document.getElementById('product-hook-input').value.trim()) {
-                    document.getElementById('product-hook-input').value = `🔥 Offre ${detectedPlatform} recommandée : ${finalName}`;
+                    const hasImg = Boolean(document.getElementById('product-image-input').value.trim());
+                    const dbgInfo = (!hasImg && metadata.debug)
+                        ? `<br><span class="text-[11px] text-slate-500">Diagnostic : ${[metadata.debug.productId ? 'ID ' + metadata.debug.productId : 'ID produit introuvable', metadata.debug.apiError, metadata.debug.amzTokenErr, metadata.debug.pageError, metadata.debug.resolveError].filter(Boolean).join(' • ')}</span>`
+                        : '';
+                    status.innerHTML = (hasImg
+                        ? `✅ <strong>Proposition de JEOAH prête (${detectedPlatform}) !</strong> Vérifiez les champs puis cliquez sur <strong>« Générer le Lien »</strong>.`
+                        : `💡 <strong>JEOAH a préparé le titre et le slogan (${detectedPlatform}) !</strong> ${detectedPlatform} bloque l'image automatique : importez la photo juste à droite avec le bouton <strong>« Photo »</strong> puis cliquez sur <strong>« Générer le Lien »</strong>.`) + dbgInfo;
+                    status.className = hasImg ? 'mt-2 text-sm text-emerald-700' : 'mt-2 text-sm text-amber-800';
+                } catch (error) {
+                    if (requestId !== metadataRequestId) return;
+                    const finalName = document.getElementById('product-name-input').value.trim() || `Sélection ${detectedPlatform}`;
+                    if (!document.getElementById('product-hook-input').value.trim()) {
+                        document.getElementById('product-hook-input').value = `🔥 Offre ${detectedPlatform} recommandée : ${finalName}`;
+                    }
+                    if (!document.getElementById('product-description-input').value.trim()) {
+                        document.getElementById('product-description-input').value = `Découvrez ${finalName} sur ${detectedPlatform} via notre lien vérifié JEOAH'S.`;
+                    }
+                    status.innerHTML = `💡 <strong>JEOAH a détecté ${detectedPlatform} !</strong> Complétez le nom, le prix et importez la photo du produit, puis cliquez sur <strong>« Générer le Lien »</strong>.`;
+                    status.className = 'mt-2 text-sm text-amber-800';
+                } finally {
+                    if (activeMetadataPromise === runPromise) {
+                        activeMetadataPromise = null;
+                    }
                 }
-                if (!document.getElementById('product-description-input').value.trim()) {
-                    document.getElementById('product-description-input').value = `Découvrez ${finalName} sur ${detectedPlatform} via notre lien vérifié JEOAH'S.`;
-                }
-                status.innerHTML = `💡 <strong>JEOAH a détecté ${detectedPlatform} !</strong> Complétez le nom, le prix et importez la photo du produit, puis cliquez sur <strong>« Générer le Lien »</strong>.`;
-                status.className = 'mt-2 text-sm text-amber-800';
-            }
+            })();
+            activeMetadataPromise = runPromise;
+            return runPromise;
         }
 
         /**
@@ -325,6 +358,15 @@
             } catch (error) {
                 showCustomModal("Erreur", "Veuillez saisir une URL complète commençant par https://.");
                 return;
+            }
+
+            // Attendre la fin de l'analyse automatique du lien (ou la lancer si nouveau lien) pour ne pas afficher le logo JEOAH'S par clic trop rapide
+            const nameEmpty = !document.getElementById('product-name-input').value.trim();
+            const imgEmpty = !document.getElementById('product-image-input').value.trim();
+            if (activeMetadataPromise && activeMetadataUrl === inputUrl) {
+                try { await activeMetadataPromise; } catch (_) {}
+            } else if (lastAnalyzedUrl !== inputUrl || (nameEmpty && imgEmpty)) {
+                try { await window.loadProductMetadata(); } catch (_) {}
             }
 
             const detectedPlatform = detectPlatformName(inputUrl);
@@ -592,10 +634,13 @@
                     try { finalImg = c.toDataURL('image/jpeg', 0.82); } catch (_) {}
                     const imgEl = document.getElementById('pending-preview-img');
                     if (imgEl) imgEl.src = finalImg;
-                    if (pendingProductDraft) {
-                        pendingProductDraft.imageUrl = finalImg;
-                        if (Array.isArray(pendingProductDraft.offers) && pendingProductDraft.offers[0]) {
-                            pendingProductDraft.offers[0].imageUrl = finalImg;
+                    const topImgInput = document.getElementById('product-image-input');
+                    if (topImgInput) topImgInput.value = finalImg;
+                    manualImageForUrl = document.getElementById('product-url-input')?.value?.trim() || '__manual__';
+                    if (pendingGeneratedProduct) {
+                        pendingGeneratedProduct.imageUrl = finalImg;
+                        if (Array.isArray(pendingGeneratedProduct.offers) && pendingGeneratedProduct.offers[0]) {
+                            pendingGeneratedProduct.offers[0].imageUrl = finalImg;
                         }
                     }
                 };
