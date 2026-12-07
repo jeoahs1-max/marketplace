@@ -144,7 +144,7 @@
                 imgEl.src = chosenImg;
                 imgEl.alt = storeData.name || 'Vitrine';
                 imgEl.classList.remove('hidden');
-                imgEl.className = 'h-44 sm:h-52 w-full max-w-[260px] object-cover rounded-2xl shadow-2xl border-2 border-white/40 bg-white/10';
+                imgEl.className = 'h-48 sm:h-52 w-auto max-w-[240px] object-contain rounded-2xl shadow-2xl border-2 border-white/30 bg-white/95 p-2';
                 if (emptyBtn) {
                     emptyBtn.classList.add('hidden');
                     emptyBtn.dataset.visitor = isOwner ? '' : '1';
@@ -915,50 +915,84 @@
             let emailSyncProds = [];
             try {
                 if (authUser?.email && !requestedStoreName) {
+                    const normalizedEmail = String(authUser.email).trim().toLowerCase();
+                    const prevSyncedEmail = String(localStorage.getItem('jeoahs_last_synced_email') || '').trim().toLowerCase();
+                    const accountSwitched = Boolean(prevSyncedEmail && prevSyncedEmail !== normalizedEmail);
+                    if (accountSwitched) {
+                        // Éviter tout mélange de produits/photos d'un autre compte local
+                        storeData.heroImage = '';
+                        storeData.avatar = '/public/assets/logo.png';
+                        try {
+                            localStorage.removeItem('jeoahs_affiliate_products');
+                            localStorage.removeItem('jeoahs_vendor_products');
+                            localStorage.removeItem('jeoahs_custom_storefront_affilie');
+                            localStorage.removeItem('jeoahs_custom_storefront_vendeur');
+                        } catch (_) {}
+                    }
+                    try { localStorage.setItem('jeoahs_last_synced_email', normalizedEmail); } catch (_) {}
+
                     const getRes = await fetch(`/api/user-sync?email=${encodeURIComponent(authUser.email)}`, { cache: 'no-store' });
                     const getJson = await getRes.json().catch(() => null);
                     let cloudData = getJson?.ok ? getJson.data : null;
 
-                    const localAff = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
-                    const localVen = JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]');
-                    if ((Array.isArray(localAff) && localAff.length) || (Array.isArray(localVen) && localVen.length)) {
+                    const localAff = accountSwitched ? [] : JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
+                    const localVen = accountSwitched ? [] : JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]');
+                    const cloudRoleSf = isVendorPage ? cloudData?.storefront_vendeur : cloudData?.storefront_affilie;
+                    const needsHeroBackfill = !accountSwitched && isValidMediaUrl(storeData.heroImage) && !isDefaultLogoUrl(storeData.heroImage) && isDefaultLogoUrl(cloudRoleSf?.heroImageUrl);
+
+                    if ((Array.isArray(localAff) && localAff.length) || (Array.isArray(localVen) && localVen.length) || needsHeroBackfill) {
+                        const postBody = {
+                            email: authUser.email,
+                            affiliateProducts: Array.isArray(localAff) ? localAff : [],
+                            vendorProducts: Array.isArray(localVen) ? localVen : []
+                        };
+                        if (needsHeroBackfill) {
+                            postBody.storefrontRole = currentPageRole;
+                            postBody.storefront = {
+                                storeName: storeData.name,
+                                bio: storeData.bio,
+                                aboutDetails: storeData.aboutDetails || storeData.bio,
+                                profilePictureUrl: storeData.avatar,
+                                heroImageUrl: storeData.heroImage,
+                                location: storeData.location,
+                                category: storeData.category,
+                                hours: storeData.hours,
+                                role: currentPageRole
+                            };
+                        }
                         const syncRes = await fetch('/api/user-sync', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                email: authUser.email,
-                                affiliateProducts: Array.isArray(localAff) ? localAff : [],
-                                vendorProducts: Array.isArray(localVen) ? localVen : []
-                            })
+                            body: JSON.stringify(postBody)
                         });
                         const syncJson = await syncRes.json().catch(() => null);
                         if (syncJson?.ok && syncJson.data) cloudData = syncJson.data;
                     }
 
                     if (cloudData) {
-                        const sf = isVendorPage
-                            ? cloudData.storefront_vendeur
+                        const sfPrimary = isVendorPage
+                            ? (cloudData.storefront_vendeur || cloudData.storefront)
                             : (cloudData.storefront_affilie || cloudData.storefront);
-                        if (sf) {
-                            storeData.name = sf.storeName || storeData.name;
-                            storeData.bio = sf.bio || storeData.bio;
-                            storeData.aboutDetails = sf.aboutDetails || storeData.bio;
-                            storeData.avatar = pickPreferredMedia(sf.profilePictureUrl, storeData.avatar) || '/public/assets/logo.png';
-                            storeData.heroImage = pickPreferredMedia(sf.heroImageUrl, storeData.heroImage);
-                            storeData.location = sf.location || storeData.location;
-                            storeData.category = sf.category || storeData.category;
-                            storeData.hours = sf.hours || storeData.hours;
+                        const sfLegacy = cloudData.storefront || null;
+                        if (sfPrimary || sfLegacy) {
+                            const sf = sfPrimary || sfLegacy;
+                            storeData.name = sf.storeName || sfLegacy?.storeName || storeData.name;
+                            storeData.bio = sf.bio || sfLegacy?.bio || storeData.bio;
+                            storeData.aboutDetails = sf.aboutDetails || sf.bio || sfLegacy?.aboutDetails || storeData.bio;
+                            storeData.avatar = pickPreferredMedia(sf.profilePictureUrl, pickPreferredMedia(sfLegacy?.profilePictureUrl, storeData.avatar)) || '/public/assets/logo.png';
+                            storeData.heroImage = pickPreferredMedia(sf.heroImageUrl, pickPreferredMedia(sfLegacy?.heroImageUrl, storeData.heroImage));
+                            storeData.location = sf.location || sfLegacy?.location || storeData.location;
+                            storeData.category = sf.category || sfLegacy?.category || storeData.category;
+                            storeData.hours = sf.hours || sfLegacy?.hours || storeData.hours;
                             try { localStorage.setItem(localStoreKey, JSON.stringify(storeData)); } catch (_) {}
                         }
                         const mergedAff = Array.isArray(cloudData.affiliateProducts) ? cloudData.affiliateProducts : [];
                         const mergedVen = Array.isArray(cloudData.vendorProducts) ? cloudData.vendorProducts : [];
                         emailSyncProds = isVendorPage ? [...mergedVen] : [...mergedAff];
-                        if (mergedAff.length) {
-                            try { localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(mergedAff)); } catch (_) {}
-                        }
-                        if (mergedVen.length) {
-                            try { localStorage.setItem('jeoahs_vendor_products', JSON.stringify(mergedVen)); } catch (_) {}
-                        }
+                        try {
+                            localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(mergedAff));
+                            localStorage.setItem('jeoahs_vendor_products', JSON.stringify(mergedVen));
+                        } catch (_) {}
                         if (Array.isArray(cloudData.affiliateLinks) && cloudData.affiliateLinks.length) {
                             try { localStorage.setItem('jeoahs_affiliate_links', JSON.stringify(cloudData.affiliateLinks)); } catch (_) {}
                         }
@@ -1142,7 +1176,7 @@
                     <img id="store-avatar-img"
                         src="/public/assets/logo.png"
                         alt="Logo Boutique"
-                        class="w-32 h-32 sm:w-40 sm:h-40 rounded-full border-4 border-white/90 object-cover shadow-2xl bg-white">
+                        class="w-32 h-32 sm:w-40 sm:h-40 rounded-full border-4 border-white/90 object-cover object-top shadow-2xl bg-white">
                     <button type="button" onclick="openStoreCustomizeModal()" title="Importer ma photo ou mon logo"
                         class="absolute bottom-1 right-1 bg-white text-purple-800 w-9 h-9 rounded-full shadow-lg flex items-center justify-center hover:bg-purple-50 transition">
                         <i class="fas fa-camera text-sm"></i>
@@ -1183,18 +1217,17 @@
 
             <!-- Colonne Centrale : Image Bannière / Produit Vedette de la Boutique (3 cols) -->
             <div id="store-hero-showcase-box" class="lg:col-span-3 flex justify-center z-10 hidden">
-                <div class="relative inline-flex items-center justify-center w-full max-w-[260px]">
+                <div class="relative inline-flex items-center justify-center">
                     <img id="store-hero-showcase-img"
-                        src=""
                         alt="Vitrine"
                         onerror="this.classList.add('hidden'); const b=document.getElementById('store-hero-empty-btn'); if(b && !b.dataset.visitor) b.classList.remove('hidden');"
-                        class="hidden h-44 sm:h-52 w-full max-w-[260px] object-cover rounded-2xl shadow-2xl border-2 border-white/40 bg-white/10">
+                        class="hidden h-48 sm:h-52 w-auto max-w-[240px] object-contain rounded-2xl shadow-2xl border-2 border-white/30 bg-white/95 p-2">
                     <button id="store-hero-edit-btn" type="button" onclick="openStoreCustomizeModal()" title="Changer mon image bannière"
                         class="hidden absolute bottom-2 right-2 bg-white text-purple-800 w-9 h-9 rounded-full shadow-lg flex items-center justify-center hover:bg-purple-50 transition">
                         <i class="fas fa-camera text-sm"></i>
                     </button>
                     <button id="store-hero-empty-btn" type="button" onclick="openStoreCustomizeModal()"
-                        class="hidden h-40 sm:h-48 w-full rounded-2xl border-2 border-dashed border-white/50 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white flex flex-col items-center justify-center gap-2 px-4 text-center transition cursor-pointer">
+                        class="hidden h-40 sm:h-48 w-56 rounded-2xl border-2 border-dashed border-white/50 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white flex flex-col items-center justify-center gap-2 px-4 text-center transition cursor-pointer">
                         <i class="fas fa-camera text-2xl text-pink-200"></i>
                         <span class="text-xs font-bold">Ajouter mon image bannière</span>
                     </button>
