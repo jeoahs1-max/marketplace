@@ -15,8 +15,37 @@ function normalizeEmailKey(email) {
   return String(email || '').trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '');
 }
 
-function mergeProductsByIdOrName(existing = [], incoming = [], deletedIds = []) {
+function normalizeProdName(p) {
+  return String((typeof p === 'object' ? (p?.name || p?.title) : p) || '').trim().toLowerCase();
+}
+
+function isPlaceholderName(name) {
+  const n = String(name || '').trim().toLowerCase();
+  return !n || /^(produit(\.\.\.| recommand[eé]( sur .*)?)?)$/i.test(n);
+}
+
+function sanitizePublicStore(sf = {}, stats = {}, role = 'affilie', docId = '') {
+  return {
+    id: docId,
+    role,
+    name: sf.storeName || (role === 'vendeur' ? 'Boutique Vendeur' : 'Vitrine Affilié'),
+    bio: sf.bio || '',
+    aboutDetails: sf.aboutDetails || sf.bio || '',
+    avatar: sf.profilePictureUrl || '/public/assets/logo.png',
+    heroImage: sf.heroImageUrl || '',
+    category: sf.category || (role === 'vendeur' ? 'Boutique Vendeur' : 'Sélection Affilié'),
+    location: sf.location || 'Haïti / International',
+    responseTime: sf.responseTime || 'Répond en général en quelques heures',
+    hours: sf.hours || 'Lun - Sam : 8h00 - 20h00',
+    visitsCount: Number(stats?.visits || 0),
+    clicksCount: Number(stats?.clicks || 0),
+    salesCount: Number(stats?.sales || 0)
+  };
+}
+
+function mergeProductsByIdOrName(existing = [], incoming = [], deletedIds = [], deletedNames = []) {
   const deletedSet = new Set((Array.isArray(deletedIds) ? deletedIds : []).map(String));
+  const deletedNameSet = new Set((Array.isArray(deletedNames) ? deletedNames : []).map(s => String(s || '').trim().toLowerCase()).filter(Boolean));
   const map = new Map();
 
   const addList = (list) => {
@@ -24,10 +53,16 @@ function mergeProductsByIdOrName(existing = [], incoming = [], deletedIds = []) 
     for (const item of list) {
       if (!item || !item.id) continue;
       if (deletedSet.has(String(item.id))) continue;
-      const key = String(item.name || item.title || item.id).trim().toLowerCase();
+      const key = normalizeProdName(item) || String(item.id);
+      if (deletedNameSet.has(key) || isPlaceholderName(key)) continue;
       const prev = map.get(key);
       if (!prev || String(item.createdAt || '') >= String(prev.createdAt || '')) {
-        map.set(key, item);
+        map.set(key, prev ? {
+          ...item,
+          views: Math.max(Number(item.views || 0), Number(prev.views || 0)),
+          clicks: Math.max(Number(item.clicks || 0), Number(prev.clicks || 0)),
+          salesCount: Math.max(Number(item.salesCount || 0), Number(prev.salesCount || 0))
+        } : item);
       }
     }
   };
@@ -49,58 +84,124 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === 'GET') {
+      if (req.query?.storeKey) {
+        const key = String(req.query.storeKey).trim();
+        const reqRole = String(req.query.role || '').toLowerCase() === 'vendeur' ? 'vendeur' : 'affilie';
+        const snap = await db.collection('user_sync_by_email').doc(key).get();
+        if (!snap.exists) return res.status(200).json({ ok: false, reason: 'STORE_NOT_FOUND' });
+        const d = snap.data() || {};
+        if (String(d.email || snap.id).toLowerCase() === 'jeoahs1@gmail.com') {
+          return res.status(200).json({ ok: false, reason: 'INTERNAL_STORE' });
+        }
+        const sfLegacy = d.storefront || {};
+        const sf = reqRole === 'vendeur' ? (d.storefront_vendeur || sfLegacy) : (d.storefront_affilie || sfLegacy);
+        const delIds = new Set((Array.isArray(d.deletedProductIds) ? d.deletedProductIds : []).map(String));
+        const delNames = new Set((Array.isArray(d.deletedProductNames) ? d.deletedProductNames : []).map(normalizeProdName).filter(Boolean));
+        const rawList = reqRole === 'vendeur'
+          ? (Array.isArray(d.vendorProducts) ? d.vendorProducts : [])
+          : (Array.isArray(d.affiliateProducts) ? d.affiliateProducts : []);
+        const cleanProducts = rawList.filter(p => p && p.id && !delIds.has(String(p.id)) && !delNames.has(normalizeProdName(p)) && !isPlaceholderName(p.name || p.title));
+        return res.status(200).json({
+          ok: true,
+          store: sanitizePublicStore(sf, d.storeStats || {}, reqRole, snap.id),
+          products: cleanProducts
+        });
+      }
+
       if (req.query?.scope === 'central') {
         const allMap = new Map();
         const storesMap = new Map();
+        const globalDeletedIds = new Set();
+        const globalDeletedNames = new Set();
         try {
           const syncSnaps = await db.collection('user_sync_by_email').get();
           syncSnaps.forEach(docSnap => {
             const d = docSnap.data() || {};
+            if (String(d.email || docSnap.id).toLowerCase() === 'jeoahs1@gmail.com') return;
+            (Array.isArray(d.deletedProductIds) ? d.deletedProductIds : []).forEach(id => globalDeletedIds.add(String(id)));
+            (Array.isArray(d.deletedProductNames) ? d.deletedProductNames : []).forEach(nm => {
+              const clean = normalizeProdName(nm);
+              if (clean) globalDeletedNames.add(clean);
+            });
+          });
+
+          syncSnaps.forEach(docSnap => {
+            const d = docSnap.data() || {};
+            if (String(d.email || docSnap.id).toLowerCase() === 'jeoahs1@gmail.com') return;
             const sfLegacy = d.storefront || {};
             const sfVen = d.storefront_vendeur || sfLegacy;
             const sfAff = d.storefront_affilie || sfLegacy;
             const venStoreName = sfVen.storeName || sfLegacy.storeName || d.email?.split('@')[0] || 'Boutique Vendeur';
             const affStoreName = sfAff.storeName || sfLegacy.storeName || d.email?.split('@')[0] || 'Vitrine Affilié';
-            const affList = Array.isArray(d.affiliateProducts) ? d.affiliateProducts : [];
-            const venList = Array.isArray(d.vendorProducts) ? d.vendorProducts : [];
+            const delIds = new Set((Array.isArray(d.deletedProductIds) ? d.deletedProductIds : []).map(String));
+            const delNames = new Set((Array.isArray(d.deletedProductNames) ? d.deletedProductNames : []).map(normalizeProdName).filter(Boolean));
+            const affList = (Array.isArray(d.affiliateProducts) ? d.affiliateProducts : []).filter(p => p && p.id && !delIds.has(String(p.id)) && !delNames.has(normalizeProdName(p)) && !isPlaceholderName(p.name || p.title));
+            const venList = (Array.isArray(d.vendorProducts) ? d.vendorProducts : []).filter(p => p && p.id && !delIds.has(String(p.id)) && !delNames.has(normalizeProdName(p)) && !isPlaceholderName(p.name || p.title));
+            const stats = d.storeStats || {};
 
             affList.forEach(p => {
-              if (!p || !p.id) return;
-              const enriched = { ...p, storeName: p.storeName || affStoreName, storeAvatar: sfAff.profilePictureUrl || '' };
-              const key = String(p.name || p.title || p.id).trim().toLowerCase();
+              const key = normalizeProdName(p) || String(p.id);
+              const enriched = {
+                ...p,
+                storeId: docSnap.id,
+                storeRole: 'affilie',
+                storeName: p.storeName || affStoreName,
+                storeAvatar: sfAff.profilePictureUrl || '',
+                views: Number(p.views || 0),
+                clicks: Number(p.clicks || 0),
+                salesCount: Number(p.salesCount || 0)
+              };
               const prev = allMap.get(key);
               if (!prev || String(p.createdAt || '') >= String(prev.createdAt || '')) {
                 allMap.set(key, enriched);
               }
             });
             venList.forEach(p => {
-              if (!p || !p.id) return;
-              const enriched = { ...p, storeName: p.storeName || venStoreName, storeAvatar: sfVen.profilePictureUrl || '' };
-              const key = String(p.name || p.title || p.id).trim().toLowerCase();
+              const key = normalizeProdName(p) || String(p.id);
+              const enriched = {
+                ...p,
+                storeId: docSnap.id,
+                storeRole: 'vendeur',
+                storeName: p.storeName || venStoreName,
+                storeAvatar: sfVen.profilePictureUrl || '',
+                views: Number(p.views || 0),
+                clicks: Number(p.clicks || 0),
+                salesCount: Number(p.salesCount || 0)
+              };
               const prev = allMap.get(key);
               if (!prev || String(p.createdAt || '') >= String(prev.createdAt || '')) {
                 allMap.set(key, enriched);
               }
             });
 
-            if ((sfVen.storeName || venList.length) && String(d.email || docSnap.id).toLowerCase() !== 'jeoahs1@gmail.com') {
-              storesMap.set(`${d.email || docSnap.id}::vendeur`, {
+            if (sfVen.storeName || venList.length) {
+              const venSales = venList.reduce((s, p) => s + Number(p.salesCount || 0), 0) || Number(stats.sales || 0);
+              const venClicks = venList.reduce((s, p) => s + Number(p.clicks || 0), 0);
+              storesMap.set(`${docSnap.id}::vendeur`, {
                 id: docSnap.id,
                 role: 'vendeur',
                 name: venStoreName,
                 category: sfVen.category || 'Boutique Vendeur',
                 avatar: sfVen.profilePictureUrl || '',
-                productsCount: venList.length
+                productsCount: venList.length,
+                visitsCount: Number(stats.visits_vendeur || stats.visits || 0),
+                clicksCount: venClicks + Number(stats.clicks || 0),
+                salesCount: venSales
               });
             }
-            if ((sfAff.storeName || affList.length) && String(d.email || docSnap.id).toLowerCase() !== 'jeoahs1@gmail.com') {
-              storesMap.set(`${d.email || docSnap.id}::affilie`, {
+            if (sfAff.storeName || affList.length) {
+              const affSales = affList.reduce((s, p) => s + Number(p.salesCount || 0), 0) || Number(stats.sales || 0);
+              const affClicks = affList.reduce((s, p) => s + Number(p.clicks || 0), 0);
+              storesMap.set(`${docSnap.id}::affilie`, {
                 id: docSnap.id,
                 role: 'affilie',
                 name: affStoreName,
                 category: sfAff.category || 'Sélection Affilié',
                 avatar: sfAff.profilePictureUrl || '',
-                productsCount: affList.length
+                productsCount: affList.length,
+                visitsCount: Number(stats.visits_affilie || stats.visits || 0),
+                clicksCount: affClicks + Number(stats.clicks || 0),
+                salesCount: affSales
               });
             }
           });
@@ -109,14 +210,32 @@ module.exports = async (req, res) => {
           const pubSnaps = await db.collection('artifacts/jeoahs1-max-03326376-49b27/public/data/products').get();
           pubSnaps.forEach(docSnap => {
             const p = { id: docSnap.id, ...docSnap.data() };
-            const key = String(p.name || p.title || p.id).trim().toLowerCase();
-            if (!allMap.has(key)) allMap.set(key, p);
+            const ownerMail = String(p.ownerEmail || p.email || p.vendorEmail || '').trim().toLowerCase();
+            if (p.isInternalTest === true || ownerMail === 'jeoahs1@gmail.com') return;
+            const key = normalizeProdName(p) || String(p.id);
+            if (globalDeletedIds.has(String(p.id)) || globalDeletedNames.has(key) || isPlaceholderName(p.name || p.title)) return;
+            if (!allMap.has(key)) {
+              allMap.set(key, { ...p, views: Number(p.views || 0), clicks: Number(p.clicks || 0), salesCount: Number(p.salesCount || 0) });
+            }
           });
         } catch (_) {}
+        const rankedProducts = Array.from(allMap.values()).sort((a, b) => {
+          const scoreB = (Number(b.salesCount || 0) * 10) + Number(b.clicks || 0) + Number(b.views || 0);
+          const scoreA = (Number(a.salesCount || 0) * 10) + Number(a.clicks || 0) + Number(a.views || 0);
+          if (scoreB !== scoreA) return scoreB - scoreA;
+          return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+        const rankedStores = Array.from(storesMap.values()).sort((a, b) => {
+          const scoreB = (Number(b.salesCount || 0) * 10) + Number(b.visitsCount || 0) + Number(b.productsCount || 0);
+          const scoreA = (Number(a.salesCount || 0) * 10) + Number(a.visitsCount || 0) + Number(a.productsCount || 0);
+          return scoreB - scoreA;
+        });
         return res.status(200).json({
           ok: true,
-          products: Array.from(allMap.values()),
-          stores: Array.from(storesMap.values())
+          products: rankedProducts,
+          stores: rankedStores,
+          deletedIds: Array.from(globalDeletedIds),
+          deletedNames: Array.from(globalDeletedNames)
         });
       }
 
@@ -130,7 +249,60 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
-      const { email, storefront, storefrontRole, storefront_vendeur, storefront_affilie, affiliateLinks, affiliateProducts, vendorProducts, deletedProductId, vendorOnboardingDone, plannedProductCount, notificationChannel } = req.body || {};
+      const body = req.body || {};
+      if (body.action === 'track_event') {
+        const { eventType = 'product_view', storeKey = '', email = '', role = '', productId = '', productName = '', quantity = 1 } = body;
+        const docId = String(storeKey || '').trim() || normalizeEmailKey(email);
+        const qty = Math.max(1, Math.min(99, Number(quantity || 1)));
+        if (docId) {
+          const ref = db.collection('user_sync_by_email').doc(docId);
+          const snap = await ref.get();
+          if (snap.exists) {
+            const cur = snap.data() || {};
+            const st = { ...(cur.storeStats || {}) };
+            const rSuffix = String(role || '').toLowerCase() === 'vendeur' ? 'vendeur' : (String(role || '').toLowerCase() === 'affilie' ? 'affilie' : '');
+            if (eventType === 'store_visit') {
+              st.visits = Number(st.visits || 0) + 1;
+              if (rSuffix) st[`visits_${rSuffix}`] = Number(st[`visits_${rSuffix}`] || 0) + 1;
+            } else if (eventType === 'product_click') {
+              st.clicks = Number(st.clicks || 0) + 1;
+            } else if (eventType === 'product_sale') {
+              st.sales = Number(st.sales || 0) + qty;
+            }
+            const targetName = normalizeProdName(productName);
+            const bumpArr = (arr) => Array.isArray(arr) ? arr.map(p => {
+              if (!p) return p;
+              const match = (productId && String(p.id) === String(productId)) || (targetName && normalizeProdName(p) === targetName);
+              if (!match) return p;
+              return {
+                ...p,
+                views: Number(p.views || 0) + (eventType === 'product_view' ? 1 : 0),
+                clicks: Number(p.clicks || 0) + (eventType === 'product_click' ? 1 : 0),
+                salesCount: Number(p.salesCount || 0) + (eventType === 'product_sale' ? qty : 0)
+              };
+            }) : arr;
+            await ref.set({
+              storeStats: st,
+              affiliateProducts: bumpArr(cur.affiliateProducts),
+              vendorProducts: bumpArr(cur.vendorProducts),
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+          }
+        }
+        if (productId && (eventType === 'product_view' || eventType === 'product_click' || eventType === 'product_sale')) {
+          try {
+            const pRef = db.collection('artifacts/jeoahs1-max-03326376-49b27/public/data/products').doc(String(productId));
+            const pSnap = await pRef.get();
+            if (pSnap.exists) {
+              const incField = eventType === 'product_sale' ? 'salesCount' : (eventType === 'product_click' ? 'clicks' : 'views');
+              await pRef.set({ [incField]: admin.firestore.FieldValue.increment(eventType === 'product_sale' ? qty : 1) }, { merge: true });
+            }
+          } catch (_) {}
+        }
+        return res.status(200).json({ ok: true });
+      }
+
+      const { email, storefront, storefrontRole, storefront_vendeur, storefront_affilie, affiliateLinks, affiliateProducts, vendorProducts, deletedProductId, deletedProductName, vendorOnboardingDone, plannedProductCount, notificationChannel } = body;
       const emailKey = normalizeEmailKey(email);
       if (!emailKey) return res.status(400).json({ ok: false, error: 'Email requis' });
 
@@ -142,10 +314,40 @@ module.exports = async (req, res) => {
       if (deletedProductId && !deletedIds.includes(String(deletedProductId))) {
         deletedIds.push(String(deletedProductId));
       }
+      const deletedNames = Array.isArray(existing.deletedProductNames) ? [...existing.deletedProductNames] : [];
+      const normDelName = normalizeProdName(deletedProductName);
+      if (normDelName && !deletedNames.includes(normDelName)) {
+        deletedNames.push(normDelName);
+      }
+
+      if (deletedProductId || normDelName) {
+        try {
+          const pubCol = db.collection('artifacts/jeoahs1-max-03326376-49b27/public/data/products');
+          const affCol = db.collection('artifacts/jeoahs1-max-03326376-49b27/public/data/affiliate_products');
+          if (deletedProductId) {
+            await pubCol.doc(String(deletedProductId)).delete().catch(() => {});
+            await affCol.doc(String(deletedProductId)).delete().catch(() => {});
+          }
+          if (normDelName) {
+            const pubAll = await pubCol.get();
+            const batch = db.batch();
+            let hasOps = false;
+            pubAll.forEach(s => {
+              const nm = normalizeProdName(s.data() || {});
+              if (nm === normDelName) {
+                batch.delete(s.ref);
+                hasOps = true;
+              }
+            });
+            if (hasOps) await batch.commit().catch(() => {});
+          }
+        } catch (_) {}
+      }
 
       const payload = {
         email: emailKey,
-        deletedProductIds: deletedIds.slice(-100),
+        deletedProductIds: deletedIds.slice(-150),
+        deletedProductNames: deletedNames.slice(-150),
         updatedAt: new Date().toISOString()
       };
       if (typeof vendorOnboardingDone === 'boolean') payload.vendorOnboardingDone = vendorOnboardingDone;
@@ -188,19 +390,21 @@ module.exports = async (req, res) => {
         payload.affiliateLinks = affiliateLinks;
       }
 
-      if (Array.isArray(affiliateProducts) || deletedProductId) {
+      if (Array.isArray(affiliateProducts) || deletedProductId || normDelName) {
         payload.affiliateProducts = mergeProductsByIdOrName(
           existing.affiliateProducts || [],
           affiliateProducts || [],
-          deletedIds
+          deletedIds,
+          deletedNames
         );
       }
 
-      if (Array.isArray(vendorProducts) || deletedProductId) {
+      if (Array.isArray(vendorProducts) || deletedProductId || normDelName) {
         payload.vendorProducts = mergeProductsByIdOrName(
           existing.vendorProducts || [],
           vendorProducts || [],
-          deletedIds
+          deletedIds,
+          deletedNames
         );
       }
 

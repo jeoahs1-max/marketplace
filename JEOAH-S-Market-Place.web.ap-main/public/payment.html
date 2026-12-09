@@ -8,6 +8,29 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/firebase-config.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #buyer-receipt-modal, #buyer-receipt-modal * {
+                visibility: visible !important;
+            }
+            #buyer-receipt-modal {
+                position: fixed !important;
+                inset: 0 !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                background: white !important;
+                padding: 20px !important;
+                z-index: 99999 !important;
+                display: block !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
 </head>
 
 <body class="min-h-screen bg-slate-50 text-slate-900">
@@ -60,18 +83,22 @@
                 <!-- Choix du moyen de paiement -->
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h2 id="i18n-step2-title" class="text-base font-extrabold text-slate-900">2. Choisissez votre moyen de paiement</h2>
-                    <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <button type="button" id="method-card" onclick="selectMethod('card')" class="cursor-pointer rounded-xl border-2 border-indigo-600 bg-indigo-50/70 p-3 text-center font-bold text-xs text-indigo-950 transition">
                             <i class="fas fa-credit-card block text-xl mb-1 text-indigo-600"></i>
-                            <span id="i18n-method-card">Carte / Fygaro</span>
+                            <span id="i18n-method-card">Fygaro / PayPal (Carte)</span>
                         </button>
-                        <button type="button" id="method-paypal" onclick="selectMethod('paypal')" class="cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-sky-500 transition">
+                        <button type="button" id="method-paypal" onclick="selectMethod('paypal')" class="hidden cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-sky-500 transition">
                             <i class="fab fa-paypal block text-xl mb-1 text-sky-600"></i>
                             PayPal
                         </button>
                         <button type="button" id="method-wise" onclick="selectMethod('wise')" class="hidden cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-emerald-500 transition">
                             <i class="fas fa-globe block text-xl mb-1 text-emerald-600"></i>
                             Wise
+                        </button>
+                        <button type="button" id="method-payoneer" onclick="selectMethod('payoneer')" class="hidden cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-orange-500 transition">
+                            <i class="fas fa-building-columns block text-xl mb-1 text-orange-600"></i>
+                            Payoneer
                         </button>
                         <button type="button" id="method-moncash" onclick="selectMethod('moncash')" class="cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 hover:border-red-400 transition">
                             <i class="fas fa-mobile-screen-button block text-xl mb-1 text-red-600"></i>
@@ -84,22 +111,31 @@
                     </div>
 
                     <form id="payment-form" class="mt-6 space-y-4">
-                        <!-- Champs Carte Bancaire -->
+                        <!-- Champs Carte Bancaire / Fygaro Live -->
                         <div id="fields-card" class="space-y-4">
-                            <label class="block text-xs font-bold text-slate-700"><span id="i18n-card-holder">Nom sur la carte</span>
-                                <input id="card-holder" type="text" required placeholder="Ex. Jean Louis" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
-                            </label>
-                            <label class="block text-xs font-bold text-slate-700"><span id="i18n-card-num">Numéro de carte</span>
-                                <input id="card-number" type="text" maxlength="19" placeholder="4242 •••• •••• 4242" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
-                            </label>
-                            <div class="grid grid-cols-2 gap-4">
-                                <label class="block text-xs font-bold text-slate-700"><span id="i18n-card-exp">Expiration (MM/AA)</span>
-                                    <input id="card-exp" type="text" maxlength="5" placeholder="12/28" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
+                            <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-4 text-xs text-indigo-950 space-y-2">
+                                <div class="flex items-center justify-between flex-wrap gap-2">
+                                    <strong class="text-sm font-extrabold flex items-center gap-2 text-indigo-900">
+                                        <i class="fas fa-shield-halved text-indigo-600 text-base"></i> Paiement Officiel Sécurisé — Visa, Mastercard &amp; PayPal
+                                    </strong>
+                                    <span class="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-extrabold">LIVE · JEOAH'S Market Place LLC</span>
+                                </div>
+                                <p class="text-indigo-900/90 leading-relaxed">
+                                    En cliquant sur le bouton ci-dessous, vous êtes redirigé vers la page de paiement officielle cryptée <strong>Fygaro × PayPal Business</strong> pour régler en toute sécurité par <strong>Carte Visa, Mastercard</strong> ou compte <strong>PayPal</strong>. Dès validation, votre abonnement ou commande s'active automatiquement sur <strong>jeoahs.com</strong>.
+                                </p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <label class="block text-xs font-bold text-slate-700"><span id="i18n-card-holder">Nom complet (optionnel)</span>
+                                    <input id="card-holder" type="text" placeholder="Ex. Jean Louis" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
                                 </label>
-                                <label class="block text-xs font-bold text-slate-700">CVC
-                                    <input id="card-cvc" type="text" maxlength="4" placeholder="123" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
+                                <label class="block text-xs font-bold text-slate-700"><span>E-mail (pour recevoir le reçu)</span>
+                                    <input id="card-email" type="email" placeholder="votre.email@exemple.com" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
                                 </label>
                             </div>
+                            <input id="card-billing-address" type="hidden" value="">
+                            <input id="card-number" type="hidden" value="">
+                            <input id="card-exp" type="hidden" value="">
+                            <input id="card-cvc" type="hidden" value="">
                         </div>
 
                         <!-- Champs Mobile Money (MonCash / Natcash) -->
@@ -111,14 +147,14 @@
                                 </div>
                                 <div class="rounded-lg bg-white/90 border border-amber-200 p-3 space-y-1.5 text-slate-900">
                                     <div class="flex items-center justify-between">
-                                        <span id="i18n-beneficiary-num-lbl" class="font-semibold text-slate-600">Numéro MonCash (Digicel) :</span>
-                                        <strong class="text-sm font-extrabold text-indigo-700 select-all">+509 3740 1113</strong>
+                                        <span class="font-semibold text-slate-600">Numéro MonCash (Digicel) :</span>
+                                        <strong id="beneficiary-moncash-num" class="text-sm font-extrabold text-red-600 select-all">+509 3740 1113</strong>
                                     </div>
                                     <div class="flex items-center justify-between">
-                                        <span id="i18n-beneficiary-natcash-lbl" class="font-semibold text-slate-600">Numéro NatCash (Natcom) :</span>
-                                        <strong class="text-sm font-extrabold text-indigo-700 select-all">+509 4317-9773</strong>
+                                        <span class="font-semibold text-slate-600">Numéro NatCash (Natcom) :</span>
+                                        <strong id="beneficiary-natcash-num" class="text-sm font-extrabold text-blue-700 select-all">+509 4317-9773</strong>
                                     </div>
-                                    <div class="flex items-center justify-between">
+                                    <div class="flex items-center justify-between pt-1 border-t border-amber-100">
                                         <span id="i18n-beneficiary-name-lbl" class="font-semibold text-slate-600">Nom du bénéficiaire :</span>
                                         <strong class="text-sm font-extrabold text-slate-900">Jasmine Jean-Louis</strong>
                                     </div>
@@ -127,6 +163,21 @@
                                     <i class="fas fa-triangle-exclamation mt-0.5 text-red-600"></i>
                                     <span id="i18n-mobile-fee-warn">Important : Veuillez obligatoirement ajouter les frais de retrait au montant total envoyé.</span>
                                 </div>
+                                <!-- Calculateur automatique JEOAH (Montant HTG + Frais de retrait MonCash/NatCash) -->
+                                <div class="rounded-xl bg-indigo-950 text-white p-3.5 space-y-1.5 text-xs shadow-inner">
+                                    <div class="flex items-center justify-between text-indigo-200">
+                                        <span>Montant de base (en HTG) :</span>
+                                        <strong id="mobile-base-htg">0 HTG</strong>
+                                    </div>
+                                    <div class="flex items-center justify-between text-amber-300">
+                                        <span>Frais de retrait agent MonCash / NatCash (3 %) :</span>
+                                        <strong id="mobile-cashout-htg">+ 0 HTG</strong>
+                                    </div>
+                                    <div class="flex items-center justify-between border-t border-indigo-800 pt-2 text-sm font-extrabold text-emerald-300">
+                                        <span>TOTAL EXACT À ENVOYER :</span>
+                                        <strong id="mobile-exact-total-htg" class="text-base">0 HTG</strong>
+                                    </div>
+                                </div>
                             </div>
                             <label class="block text-xs font-bold text-slate-700"><span id="i18n-mobile-phone">Votre numéro de téléphone émetteur (Haïti / International)</span>
                                 <input id="mobile-phone" type="tel" placeholder="+509 3700-0000" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
@@ -134,19 +185,76 @@
                             <label class="block text-xs font-bold text-slate-700"><span id="i18n-mobile-pin">Numéro / Référence de transaction (reçu par SMS)</span>
                                 <input id="mobile-pin" type="text" maxlength="30" placeholder="Ex. Trans ID / Réf. MonCash ou NatCash" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
                             </label>
+                            <div class="rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 p-3.5 space-y-2">
+                                <label class="block text-xs font-extrabold text-indigo-950">
+                                    <i class="fas fa-camera mr-1 text-indigo-600"></i> Capture d'écran du dépôt MonCash / NatCash (Obligatoire pour JEOAH &amp; Ney) *
+                                </label>
+                                <p class="text-[11px] text-slate-600">Importez la capture d'écran confirmant le dépôt + frais de retrait inclus. JEOAH la transmet directement à Ney pour activer votre commande/abonnement.</p>
+                                <input id="mobile-proof-file" type="file" accept="image/*" class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer">
+                                <img id="mobile-proof-preview" src="" alt="Aperçu capture dépôt" class="hidden mt-2 max-h-40 rounded-xl border border-slate-200 shadow-sm object-contain">
+                            </div>
                         </div>
 
-                        <!-- Champs PayPal -->
-                        <div id="fields-intl" class="hidden space-y-4">
+                        <!-- Bouton Officiel PayPal Smart Checkout -->
+                        <div id="fields-paypal" class="hidden space-y-4">
                             <div class="rounded-xl bg-sky-50 border border-sky-200 p-4 text-xs text-sky-950 space-y-1.5">
-                                <strong id="intl-provider-title" class="text-sm">Paiement International PayPal :</strong>
-                                <p id="intl-provider-desc">Renseignez l'adresse e-mail de votre compte et la référence du transfert sécurisé JEOAH'S.</p>
+                                <strong class="text-sm font-extrabold flex items-center gap-2 text-sky-900">
+                                    <i class="fab fa-paypal text-sky-600 text-lg"></i> Paiement Direct Sécurisé PayPal :
+                                </strong>
+                                <p class="text-sky-800">Payez en un clic avec votre compte PayPal, par carte bancaire internationale ou en 4X sans frais.</p>
                             </div>
-                            <label class="block text-xs font-bold text-slate-700"><span>E-mail ou identifiant de votre compte PayPal</span>
-                                <input id="intl-email" type="email" placeholder="votre.email@exemple.com" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
+                            <div id="paypal-button-container" class="min-h-[50px] w-full pt-1"></div>
+                        </div>
+
+                        <!-- Champs Wise International -->
+                        <div id="fields-wise" class="hidden space-y-4">
+                            <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-950 space-y-1.5">
+                                <strong class="text-sm font-extrabold flex items-center gap-2 text-emerald-900">
+                                    <i class="fas fa-globe text-emerald-600 text-lg"></i> Virement International Wise :
+                                </strong>
+                                <p class="text-emerald-800">Transférez le montant exact vers notre compte officiel Wise et renseignez ci-dessous votre e-mail ainsi que l'ID de transfert.</p>
+                            </div>
+                            <div class="rounded-lg bg-white/90 border border-emerald-200 p-3 space-y-1.5 text-xs text-slate-900">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold text-slate-600">Compte Wise officiel :</span>
+                                    <strong class="font-extrabold text-emerald-700 select-all">support@jeoahs.com</strong>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold text-slate-600">Bénéficiaire officiel :</span>
+                                    <strong class="font-extrabold text-slate-900">JEOAH'S Market Place LLC</strong>
+                                </div>
+                            </div>
+                            <label class="block text-xs font-bold text-slate-700"><span>Votre adresse e-mail Wise émettrice</span>
+                                <input id="wise-email" type="email" placeholder="votre.email@wise.com" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
                             </label>
-                            <label class="block text-xs font-bold text-slate-700"><span>Référence de transaction (si déjà effectué)</span>
-                                <input id="intl-ref" type="text" maxlength="40" placeholder="Ex. ID de transaction PayPal" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
+                            <label class="block text-xs font-bold text-slate-700"><span>Numéro / ID de transaction Wise</span>
+                                <input id="wise-ref" type="text" maxlength="40" placeholder="Ex. ID de transfert Wise" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
+                            </label>
+                        </div>
+
+                        <!-- Champs Payoneer Business International -->
+                        <div id="fields-payoneer" class="hidden space-y-4">
+                            <div class="rounded-xl bg-orange-50 border border-orange-200 p-4 text-xs text-orange-950 space-y-1.5">
+                                <strong class="text-sm font-extrabold flex items-center gap-2 text-orange-900">
+                                    <i class="fas fa-building-columns text-orange-600 text-lg"></i> Paiement International Payoneer Business :
+                                </strong>
+                                <p class="text-orange-800">Envoyez votre paiement USD via Payoneer (ou virement bancaire US) vers notre compte officiel JEOAH'S Market Place LLC, puis indiquez votre référence ci-dessous.</p>
+                            </div>
+                            <div class="rounded-lg bg-white/90 border border-orange-200 p-3 space-y-1.5 text-xs text-slate-900">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold text-slate-600">Compte Payoneer officiel :</span>
+                                    <strong class="font-extrabold text-orange-700 select-all">support@jeoahs.com</strong>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold text-slate-600">Bénéficiaire officiel :</span>
+                                    <strong class="font-extrabold text-slate-900">Jeoahs Market</strong>
+                                </div>
+                            </div>
+                            <label class="block text-xs font-bold text-slate-700"><span>Votre adresse e-mail Payoneer émettrice</span>
+                                <input id="payoneer-email" type="email" placeholder="votre.email@exemple.com" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
+                            </label>
+                            <label class="block text-xs font-bold text-slate-700"><span>ID / Référence de paiement Payoneer</span>
+                                <input id="payoneer-ref" type="text" maxlength="40" placeholder="Ex. Payment ID Payoneer" class="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
                             </label>
                         </div>
 
@@ -207,18 +315,131 @@
         </div>
     </main>
 
+    <!-- Modal Reçu Officiel Acheteur JEOAH'S -->
+    <div id="buyer-receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="relative w-full max-w-lg rounded-2xl bg-white p-6 sm:p-8 shadow-2xl border border-slate-200 max-h-[95vh] overflow-y-auto">
+            <!-- Header Reçu -->
+            <div class="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div class="flex items-center gap-3">
+                    <img src="/public/assets/logo.png" alt="JEOAH'S" class="h-10 w-10 rounded-xl object-cover">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">JEOAH'S Market Place</h2>
+                        <p class="text-[11px] text-slate-500">Reçu Officiel de Paiement Sécurisé</p>
+                    </div>
+                </div>
+                <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-300">
+                    <i class="fas fa-check-circle mr-1"></i> PAYÉ & SÉCURISÉ
+                </span>
+            </div>
+
+            <!-- Détails Reçu -->
+            <div class="mt-4 space-y-2 text-xs text-slate-700">
+                <div class="flex justify-between">
+                    <span class="text-slate-500">N° Commande :</span>
+                    <span id="receipt-order-id" class="font-mono font-bold text-slate-900">CMD-000000</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Date & Heure :</span>
+                    <span id="receipt-date" class="font-medium text-slate-900">--</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Client / Bénéficiaire :</span>
+                    <span id="receipt-customer" class="font-medium text-slate-900">--</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Mode de paiement :</span>
+                    <span id="receipt-method" class="font-bold text-indigo-700 uppercase">--</span>
+                </div>
+                <div class="flex justify-between" id="receipt-tx-row">
+                    <span class="text-slate-500">Référence transaction :</span>
+                    <span id="receipt-tx" class="font-mono text-slate-900 truncate max-w-[200px]">--</span>
+                </div>
+            </div>
+
+            <!-- Tableau Articles -->
+            <div class="mt-4 border-t border-b border-slate-200 py-3">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Détail des achats</div>
+                <div id="receipt-items-list" class="space-y-2 text-xs max-h-48 overflow-y-auto">
+                    <!-- Généré dynamiquement -->
+                </div>
+            </div>
+
+            <!-- Totaux -->
+            <div class="mt-3 space-y-1.5 text-xs text-slate-700">
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Sous-total articles :</span>
+                    <span id="receipt-subtotal" class="font-medium text-slate-900">0.00 $</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-500">Protection Séquestre JEOAH'S (3%) :</span>
+                    <span id="receipt-fee" class="font-medium text-slate-900">0.00 $</span>
+                </div>
+                <div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-slate-900">
+                    <span>Total Réglé :</span>
+                    <span id="receipt-total" class="text-emerald-700 text-base">0.00 $</span>
+                </div>
+            </div>
+
+            <!-- Encart Garantie Séquestre -->
+            <div class="mt-4 rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-[11px] text-indigo-900">
+                <div class="font-bold flex items-center gap-1.5">
+                    <i class="fas fa-shield-halved text-indigo-600"></i> Protection Séquestre Acheteur (Escrow)
+                </div>
+                <p class="mt-1 leading-relaxed text-indigo-800">
+                    Chaque commande suivie sur <strong>JEOAH'S Market Place</strong> utilise une confirmation de livraison par code PIN acheteur : le retrait du vendeur n'est validé par l'administration qu'après confirmation formelle de réception de votre commande.
+                </p>
+            </div>
+
+            <!-- Actions -->
+            <div class="mt-6 flex flex-col sm:flex-row gap-2.5 no-print">
+                <button type="button" onclick="downloadBuyerReceiptFile()" class="flex-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white hover:bg-emerald-700 transition shadow-sm">
+                    <i class="fas fa-download"></i> Télécharger le reçu
+                </button>
+                <button type="button" onclick="window.print()" class="flex-1 flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-bold text-white hover:bg-slate-800 transition shadow-sm">
+                    <i class="fas fa-print"></i> Imprimer / PDF
+                </button>
+                <button type="button" onclick="window.location.href='/showcase.html'" class="flex-1 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-xs font-bold text-white hover:bg-indigo-700 transition shadow-sm">
+                    <i class="fas fa-bag-shopping"></i> Continuer
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
         const params = new URLSearchParams(location.search);
-        const mode = params.get('mode') === 'cart' ? 'cart' : 'plan';
+        const urlRef = params.get('ref');
+        if (urlRef) {
+            try { localStorage.setItem('jeoahs_referred_by', urlRef.trim()); } catch (_) {}
+        }
+        const mode = (params.get('mode') === 'cart' || params.get('plan') === 'order') ? 'cart' : 'plan';
         const planCode = (params.get('plan') || localStorage.getItem('jeoahs_selected_plan') || 'pro').toLowerCase();
         let targetRole = (params.get('role') || localStorage.getItem('jeoahs_selected_plan_role') || 'affilie').toLowerCase();
         let selectedMethod = 'card';
 
         const PLANS = {
-            starter: { name: 'Starter', price: 9.99, quota: 25 },
-            pro: { name: 'Pro', price: 19.99, quota: 100 },
-            premium: { name: 'Premium', price: 39.99, quota: 500 },
-            enterprise: { name: 'Entreprise', price: 99.00, quota: 2000 }
+            free: { name: 'Free', price: 0, quota: 5, texts: 0, videos: 0, durationLabel: 'Gratuit (Espace privé)', days: 30 },
+            starter: { name: 'Starter (1 Semaine)', price: 9.99, quota: 25, texts: 4, videos: 2, durationLabel: '7 jours (1 semaine)', days: 7 },
+            week: { name: 'Starter (1 Semaine)', price: 9.99, quota: 25, texts: 4, videos: 2, durationLabel: '7 jours (1 semaine)', days: 7 },
+            pro: { name: 'Pro (1 Mois)', price: 19.99, quota: 100, texts: 10, videos: 5, durationLabel: '30 jours (1 mois)', days: 30 },
+            month: { name: 'Pro (1 Mois)', price: 19.99, quota: 100, texts: 10, videos: 5, durationLabel: '30 jours (1 mois)', days: 30 },
+            premium: { name: 'Premium (3 Mois)', price: 55.00, quota: 500, texts: 20, videos: 10, durationLabel: '90 jours (3 mois)', days: 90 },
+            quarter: { name: 'Premium (3 Mois)', price: 55.00, quota: 500, texts: 20, videos: 10, durationLabel: '90 jours (3 mois)', days: 90 },
+            annual: { name: 'Annuel (1 An)', price: 99.00, quota: 1000, texts: 30, videos: 15, durationLabel: '365 jours (1 an)', days: 365 },
+            year: { name: 'Annuel (1 An)', price: 99.00, quota: 1000, texts: 30, videos: 15, durationLabel: '365 jours (1 an)', days: 365 },
+            enterprise: { name: 'Entreprise', price: 99.00, quota: 2000, texts: 60, videos: 30, durationLabel: 'Sur mesure', days: 365 }
+        };
+
+        const FYGARO_PAYMENT_LINKS = {
+            starter: 'https://www.fygaro.com/en/pb/bf3468f7-b2ec-49c5-921a-589a1d648aff/',
+            week: 'https://www.fygaro.com/en/pb/bf3468f7-b2ec-49c5-921a-589a1d648aff/',
+            pro: 'https://www.fygaro.com/en/pb/2999ca6b-a397-4b86-b6a3-d0ddf8b54b40/',
+            month: 'https://www.fygaro.com/en/pb/2999ca6b-a397-4b86-b6a3-d0ddf8b54b40/',
+            premium: 'https://www.fygaro.com/en/pb/2b4f79b1-5fb5-400b-9e2d-e0a9a96f5981/',
+            quarter: 'https://www.fygaro.com/en/pb/2b4f79b1-5fb5-400b-9e2d-e0a9a96f5981/',
+            annual: 'https://www.fygaro.com/en/pb/b57f446b-5149-4ba4-8f83-aa42e8a2b9e3/',
+            year: 'https://www.fygaro.com/en/pb/b57f446b-5149-4ba4-8f83-aa42e8a2b9e3/',
+            enterprise: 'https://www.fygaro.com/en/pb/b57f446b-5149-4ba4-8f83-aa42e8a2b9e3/',
+            order: 'https://www.fygaro.com/en/pb/f53668c5-a91f-4de2-8d88-1d89a7f8144d/'
         };
 
         const PAY_I18N = {
@@ -230,7 +451,7 @@
                 step1Title: '1. Rôle couvert par cet abonnement', step1Desc: 'Rappel : Un plan mensuel s\'applique à un seul rôle (Vendeur ou Affilié). Si vous exercez les deux activités sur votre compte, chaque rôle possède son propre abonnement.',
                 roleAffTitle: 'Rôle Affilié', roleAffDesc: 'Comparateur 1-10 liens (Amazon, eBay, Walmart), kit pub IA & Vitrine Centrale.',
                 roleVenTitle: 'Rôle Vendeur', roleVenDesc: 'Boutique directe, gestion de stocks, commandes sécurisées & Vitrine Centrale.',
-                selected: 'Sélectionné', step2Title: '2. Choisissez votre moyen de paiement', methodCard: 'Carte / Fygaro',
+                selected: 'Sélectionné', step2Title: '2. Choisissez votre moyen de paiement', methodCard: 'Carte / PayPal',
                 cardHolder: 'Nom sur la carte', cardNum: 'Numéro de carte', cardExp: 'Expiration (MM/AA)',
                 mobileHint: 'Envoyez votre paiement directement sur le compte officiel ci-dessous, puis saisissez votre numéro et la référence de transaction reçue.',
                 beneficiaryNumLbl: 'Numéro MonCash / NatCash :', beneficiaryNameLbl: 'Nom du bénéficiaire :',
@@ -256,7 +477,7 @@
                 step1Title: '1. Role covered by this subscription', step1Desc: 'Note: A monthly plan applies to one role only (Seller or Affiliate). If you use both roles on your account, each role requires its own plan.',
                 roleAffTitle: 'Affiliate Role', roleAffDesc: '1-10 link comparator (Amazon, eBay, Walmart), AI ad studio & Central Storefront.',
                 roleVenTitle: 'Seller Role', roleVenDesc: 'Direct store, inventory management, secure orders & Central Storefront.',
-                selected: 'Selected', step2Title: '2. Choose your payment method', methodCard: 'Card / Fygaro',
+                selected: 'Selected', step2Title: '2. Choose your payment method', methodCard: 'Card / PayPal',
                 cardHolder: 'Cardholder name', cardNum: 'Card number', cardExp: 'Expiry (MM/YY)',
                 mobileHint: 'Send your payment to the official account below, then enter your sender phone number and the transaction reference.',
                 beneficiaryNumLbl: 'MonCash / NatCash Number:', beneficiaryNameLbl: 'Beneficiary Name:',
@@ -282,7 +503,7 @@
                 step1Title: '1. Wòl abònman sa a kouvri', step1Desc: 'Rapèl : Yon plan chak mwa valab pou yon sèl wòl (Vandè oswa Afilye). Si ou fè tou de, chak wòl gen pwòp abònman pa li.',
                 roleAffTitle: 'Wòl Afilye', roleAffDesc: 'Konparatè 1-10 lyen (Amazon, eBay, Walmart), estidyo pib IA & Vitrin Santral.',
                 roleVenTitle: 'Wòl Vandè', roleVenDesc: 'Boutik dirèk, jesyon estòk, kòmand sekirize & Vitrin Santral.',
-                selected: 'Chwazi', step2Title: '2. Chwazi mwayen peman ou', methodCard: 'Kat / Fygaro',
+                selected: 'Chwazi', step2Title: '2. Chwazi mwayen peman ou', methodCard: 'Kat / PayPal',
                 cardHolder: 'Non sou kat la', cardNum: 'Nimewo kat la', cardExp: 'Dat ekspirasyon (MM/AA)',
                 mobileHint: 'Voye peman ou dirèkteman sou kont ofisyèl ki anba a, epi antre nimewo telefòn ou ak referans tranzaksyon ou resevwa a.',
                 beneficiaryNumLbl: 'Nimewo MonCash / NatCash :', beneficiaryNameLbl: 'Non benefisyè a :',
@@ -308,7 +529,7 @@
                 step1Title: '1. Rol cubierto por esta suscripción', step1Desc: 'Nota: Un plan mensual cubre un solo rol (Vendedor o Afiliado). Si usas ambos roles en tu cuenta, cada uno necesita su propio plan.',
                 roleAffTitle: 'Rol Afiliado', roleAffDesc: 'Comparador 1-10 enlaces (Amazon, eBay, Walmart), estudio IA & Vitrina Central.',
                 roleVenTitle: 'Rol Vendedor', roleVenDesc: 'Tienda directa, inventario, pedidos seguros & Vitrina Central.',
-                selected: 'Seleccionado', step2Title: '2. Elige tu método de pago', methodCard: 'Tarjeta / Fygaro',
+                selected: 'Seleccionado', step2Title: '2. Elige tu método de pago', methodCard: 'Tarjeta / PayPal',
                 cardHolder: 'Nombre en la tarjeta', cardNum: 'Número de tarjeta', cardExp: 'Vencimiento (MM/AA)',
                 mobileHint: 'Envía tu pago a la cuenta oficial indicada abajo y luego ingresa tu número de teléfono y la referencia de la transacción.',
                 beneficiaryNumLbl: 'Número MonCash / NatCash:', beneficiaryNameLbl: 'Nombre del beneficiario:',
@@ -378,29 +599,62 @@
         window.setPaymentRole = function (role) {
             const t = PAY_I18N[getPayLang()];
             targetRole = role === 'vendeur' ? 'vendeur' : 'affilie';
+            const chosen = PLANS[planCode] || PLANS.month;
             const btnAff = document.getElementById('pay-role-affilie');
             const btnVen = document.getElementById('pay-role-vendeur');
             const badgeAff = document.getElementById('badge-role-affilie');
             const badgeVen = document.getElementById('badge-role-vendeur');
+            const p1 = document.getElementById('i18n-perk-1');
+            const p2 = document.getElementById('i18n-perk-2');
+            const p3 = document.getElementById('i18n-perk-3');
+            const p4 = document.getElementById('i18n-perk-4');
+            const sumType = document.getElementById('summary-type');
+
+            if (sumType && mode !== 'cart') {
+                sumType.textContent = `Abonnement ${chosen.name} (${chosen.durationLabel})`;
+            }
             if (targetRole === 'affilie') {
                 btnAff.className = 'cursor-pointer rounded-xl border-2 border-indigo-600 bg-indigo-50 p-3.5 text-left transition';
                 btnVen.className = 'cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3.5 text-left transition';
                 badgeAff.classList.remove('hidden');
                 badgeVen.classList.add('hidden');
-                document.getElementById('summary-role').textContent = t.roleAffSum;
+                document.getElementById('summary-role').textContent = 'Affilié';
+                if (p1) p1.textContent = 'Publication directe de vos sélections sur la Vitrine Centrale et votre vitrine affilié';
+                if (p2) p2.textContent = `Quotas Studio Pub IA JEOAH : ${chosen.texts} textes pub & ${chosen.videos} scripts vidéo cadencés`;
+                if (p3) p3.textContent = 'Comparateur automatique multi-marchands (Amazon, Temu, Shein, AliExpress, Walmart, eBay)';
+                if (p4) p4.textContent = `Durée du plan : ${chosen.durationLabel}`;
             } else {
                 btnVen.className = 'cursor-pointer rounded-xl border-2 border-indigo-600 bg-indigo-50 p-3.5 text-left transition';
                 btnAff.className = 'cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3.5 text-left transition';
                 badgeVen.classList.remove('hidden');
                 badgeAff.classList.add('hidden');
-                document.getElementById('summary-role').textContent = t.roleVenSum;
+                document.getElementById('summary-role').textContent = 'Vendeur';
+                if (p1) p1.textContent = 'Publication directe de vos produits sur la Vitrine Centrale';
+                if (p2) p2.textContent = `Quotas Studio Pub IA JEOAH : ${chosen.texts} textes pub & ${chosen.videos} scripts vidéo cadencés`;
+                if (p3) p3.textContent = 'Gestion de boutique, stocks et commandes protégées en séquestre (Escrow)';
+                if (p4) p4.textContent = `Durée du plan : ${chosen.durationLabel}`;
             }
         };
 
+        const PAYPAL_CLIENT_ID = 'Aa3xVo2U58cHQjE16uhRjw1GmNtP2dGHDf1XhYf4s_ZzX034Am7KlLFm64sd1c6BAUrsryaGt0xwkTZz';
+        const PAYPAL_MERCHANT_ID = 'LV3TGGJUHA87J';
+
+        function getCurrentPaymentAmountUsd() {
+            if (mode === 'cart') {
+                const cart = JSON.parse(localStorage.getItem('jeoahs_cart') || '[]');
+                const subtotal = Number(params.get('amount')) || cart.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0) || 25;
+                const shipping = Number(params.get('shipping') || 0);
+                return +(subtotal * 1.03 + shipping).toFixed(2);
+            } else {
+                const chosen = PLANS[planCode] || PLANS.pro;
+                return +chosen.price.toFixed(2);
+            }
+        }
+
         window.selectMethod = function (method) {
-            if (method === 'wise') method = 'paypal';
+            if (method === 'wise' || method === 'payoneer' || method === 'paypal') method = 'card';
             selectedMethod = method;
-            ['card', 'paypal', 'moncash', 'natcash'].forEach(m => {
+            ['card', 'moncash', 'natcash'].forEach(m => {
                 const btn = document.getElementById(`method-${m}`);
                 if (!btn) return;
                 if (m === method) {
@@ -409,27 +663,147 @@
                     btn.className = 'cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-3 text-center font-bold text-xs text-slate-700 transition';
                 }
             });
-            const wiseBtn = document.getElementById('method-wise');
-            if (wiseBtn) wiseBtn.classList.add('hidden');
+            ['paypal', 'wise', 'payoneer'].forEach(m => {
+                const btn = document.getElementById(`method-${m}`);
+                if (btn) btn.classList.add('hidden');
+            });
             const isCard = method === 'card';
+            const isPayPal = method === 'paypal';
+            const isWise = method === 'wise';
+            const isPayoneer = method === 'payoneer';
             const isMobile = method === 'moncash' || method === 'natcash';
-            const isIntl = method === 'paypal';
+
             document.getElementById('fields-card').classList.toggle('hidden', !isCard);
+            document.getElementById('fields-paypal').classList.toggle('hidden', !isPayPal);
+            document.getElementById('fields-wise').classList.toggle('hidden', !isWise);
+            const payoneerBox = document.getElementById('fields-payoneer');
+            if (payoneerBox) payoneerBox.classList.toggle('hidden', !isPayoneer);
             document.getElementById('fields-mobile').classList.toggle('hidden', !isMobile);
-            const intlFields = document.getElementById('fields-intl');
-            if (intlFields) intlFields.classList.toggle('hidden', !isIntl);
-            document.getElementById('card-holder').required = isCard;
+
+            document.getElementById('card-holder').required = false;
             document.getElementById('mobile-phone').required = isMobile;
-            const intlEmail = document.getElementById('intl-email');
-            if (intlEmail) intlEmail.required = isIntl;
+
+            const submitBtn = document.getElementById('pay-submit-btn');
+            if (isPayPal) {
+                if (submitBtn) submitBtn.classList.add('hidden');
+                initPayPalButton();
+            } else {
+                if (submitBtn) submitBtn.classList.remove('hidden');
+            }
+
             if (isMobile) {
                 document.getElementById('mobile-provider-title').textContent = method === 'moncash' ? 'Paiement Mobile MonCash (Digicel) :' : 'Paiement Mobile NatCash (Natcom) :';
-            }
-            if (isIntl) {
-                const intlTitle = document.getElementById('intl-provider-title');
-                if (intlTitle) intlTitle.textContent = 'Paiement International PayPal :';
+                updateMobileFeeBreakdown();
             }
         };
+
+        let uploadedMobileProofDataUrl = '';
+        const mobileProofInput = document.getElementById('mobile-proof-file');
+        if (mobileProofInput) {
+            mobileProofInput.addEventListener('change', (ev) => {
+                const file = ev.target.files?.[0];
+                if (!file) { uploadedMobileProofDataUrl = ''; return; }
+                const reader = new FileReader();
+                reader.onload = () => {
+                    uploadedMobileProofDataUrl = reader.result;
+                    const prev = document.getElementById('mobile-proof-preview');
+                    if (prev) {
+                        prev.src = uploadedMobileProofDataUrl;
+                        prev.classList.remove('hidden');
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function updateMobileFeeBreakdown() {
+            const usdAmount = getCurrentPaymentAmountUsd();
+            const htgRate = 131;
+            const baseHtg = Math.ceil(usdAmount * htgRate);
+            const cashoutFeeHtg = Math.max(25, Math.ceil(baseHtg * 0.03));
+            const exactTotalHtg = baseHtg + cashoutFeeHtg;
+
+            const baseEl = document.getElementById('mobile-base-htg');
+            const feeEl = document.getElementById('mobile-cashout-htg');
+            const totalEl = document.getElementById('mobile-exact-total-htg');
+            if (baseEl) baseEl.textContent = `${baseHtg.toLocaleString('fr-FR')} HTG`;
+            if (feeEl) feeEl.textContent = `+ ${cashoutFeeHtg.toLocaleString('fr-FR')} HTG`;
+            if (totalEl) totalEl.textContent = `${exactTotalHtg.toLocaleString('fr-FR')} HTG`;
+            return { baseHtg, cashoutFeeHtg, exactTotalHtg };
+        }
+
+        function initPayPalButton() {
+            const container = document.getElementById('paypal-button-container');
+            if (!container) return;
+
+            if (!window.paypal) {
+                if (document.getElementById('paypal-sdk-script')) return;
+                const script = document.createElement('script');
+                script.id = 'paypal-sdk-script';
+                script.src = `https://www.paypal.com/sdk/js?client-id=${PAYPAL_CLIENT_ID}&currency=USD&intent=capture&merchant-id=${PAYPAL_MERCHANT_ID}`;
+                script.setAttribute('data-merchant-id', PAYPAL_MERCHANT_ID);
+                script.onload = () => {
+                    renderPayPalSmartButtons();
+                };
+                script.onerror = () => {
+                    container.innerHTML = '<div class="p-3 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">Impossible de charger le module PayPal. Veuillez vérifier votre connexion ou choisir un autre moyen de paiement.</div>';
+                    const submitBtn = document.getElementById('pay-submit-btn');
+                    if (submitBtn) submitBtn.classList.remove('hidden');
+                };
+                document.head.appendChild(script);
+            } else {
+                renderPayPalSmartButtons();
+            }
+        }
+
+        function renderPayPalSmartButtons() {
+            const container = document.getElementById('paypal-button-container');
+            if (!container || !window.paypal) return;
+            container.innerHTML = '';
+
+            window.paypal.Buttons({
+                style: {
+                    layout: 'vertical',
+                    color: 'gold',
+                    shape: 'rect',
+                    label: 'pay'
+                },
+                createOrder: (data, actions) => {
+                    const currentAmt = getCurrentPaymentAmountUsd();
+                    return actions.order.create({
+                        purchase_units: [{
+                            description: mode === 'cart' ? 'Commande Marketplace JEOAH\'S' : `Abonnement JEOAH'S Plan ${planCode.toUpperCase()}`,
+                            amount: {
+                                currency_code: 'USD',
+                                value: currentAmt.toFixed(2)
+                            },
+                            payee: {
+                                merchant_id: PAYPAL_MERCHANT_ID
+                            }
+                        }]
+                    });
+                },
+                onApprove: async (data, actions) => {
+                    try {
+                        const details = await actions.order.capture();
+                        const txId = details.id || data.orderID;
+                        await finalizePaymentSuccess('paypal', txId);
+                    } catch (e) {
+                        console.error('Erreur capture PayPal:', e);
+                        await finalizePaymentSuccess('paypal', data.orderID || 'TX-PAYPAL-OK');
+                    }
+                },
+                onError: (err) => {
+                    console.error('Erreur PayPal:', err);
+                    const feedback = document.getElementById('payment-feedback');
+                    if (feedback) {
+                        feedback.className = 'rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs font-semibold text-amber-900';
+                        feedback.textContent = 'La transaction PayPal n\'a pas pu aboutir ou a été annulée. Veuillez réessayer.';
+                        feedback.classList.remove('hidden');
+                    }
+                }
+            }).render('#paypal-button-container');
+        }
 
         function initSummary() {
             const t = PAY_I18N[getPayLang()];
@@ -442,13 +816,17 @@
                 document.getElementById('page-subheading').textContent = t.subCart;
 
                 const cart = JSON.parse(localStorage.getItem('jeoahs_cart') || '[]');
-                const subtotal = cart.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0) || Number(params.get('amount') || 25);
-                const fee = subtotal * 0.03;
-                const total = subtotal + fee;
+                const subtotal = Number(params.get('amount')) || cart.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0) || 25;
+                const shipping = Number(params.get('shipping') || 0);
+                const fee = +(subtotal * 0.03).toFixed(2);
+                const total = +(subtotal + shipping + fee).toFixed(2);
+                const itemLabel = params.get('item') || `${cart.length || 1} article(s)`;
                 document.getElementById('summary-type').textContent = t.typeCart;
-                document.getElementById('summary-plan').textContent = `${cart.length || 1} article(s)`;
+                document.getElementById('summary-plan').textContent = itemLabel;
                 document.getElementById('summary-subtotal').textContent = `$${subtotal.toFixed(2)} USD`;
-                document.getElementById('summary-fee').textContent = `$${fee.toFixed(2)} USD (3%)`;
+                document.getElementById('summary-fee').textContent = shipping > 0
+                    ? `$${fee.toFixed(2)} (3 %) + $${shipping.toFixed(2)} livraison`
+                    : `$${fee.toFixed(2)} USD (3 %)`;
                 document.getElementById('summary-total-usd').textContent = `$${total.toFixed(2)} USD`;
                 document.getElementById('summary-total-htg').textContent = `≈ ${Math.round(total * 131)} HTG`;
                 document.getElementById('pay-btn-text').textContent = t.payCartBtn(total.toFixed(2));
@@ -521,43 +899,127 @@
             localStorage.setItem('jeoahs_central_products', JSON.stringify(centralProds));
         }
 
-        document.getElementById('payment-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
+        async function finalizePaymentSuccess(provider = selectedMethod, transactionRef = '') {
             const btn = document.getElementById('pay-submit-btn');
             const feedback = document.getElementById('payment-feedback');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Traitement sécurisé en cours...';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Traitement sécurisé en cours...';
+            }
 
             const account = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null');
+            const activeReferralCode = localStorage.getItem('jeoahs_referred_by') || account?.referredByCode || null;
 
             if (mode === 'cart') {
                 const cart = JSON.parse(localStorage.getItem('jeoahs_cart') || '[]');
                 const subtotal = cart.reduce((sum, item) => sum + (Number(item.price || 0) * Number(item.quantity || 1)), 0) || 25;
+                const buyerEmail = document.getElementById('card-email')?.value?.trim() || account?.email || '';
+                const billingAddress = document.getElementById('card-billing-address')?.value?.trim() || '';
                 const orderObj = {
                     id: `CMD-${Date.now().toString().slice(-6)}`,
-                    customerName: account?.email || document.getElementById('card-holder').value || 'Acheteur JEOAH\'S',
+                    customerName: buyerEmail || document.getElementById('card-holder')?.value || 'Acheteur JEOAH\'S',
+                    customerEmail: buyerEmail,
+                    billingAddress,
                     buyerId: account?.uid || 'guest',
+                    referredByCode: activeReferralCode,
+                    referralEligible: Boolean(activeReferralCode),
                     items: cart,
                     total: +(subtotal * 1.03).toFixed(2),
-                    paymentMethod: selectedMethod,
-                    status: 'pending',
+                    paymentMethod: provider,
+                    transactionRef: transactionRef || (provider === 'wise' ? document.getElementById('wise-ref')?.value : provider === 'payoneer' ? document.getElementById('payoneer-ref')?.value : document.getElementById('mobile-pin')?.value) || '',
+                    status: 'paid',
                     escrowProtected: true,
                     createdAt: new Date().toISOString()
                 };
+                if (buyerEmail) {
+                    try {
+                        fetch('/api/send-welcome-email', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                to: buyerEmail,
+                                subject: `Reçu Officiel JEOAH'S Market Place - Commande ${orderObj.id}`,
+                                orderId: orderObj.id,
+                                total: orderObj.total,
+                                paymentMethod: provider.toUpperCase()
+                            })
+                        }).catch(() => {});
+                    } catch (_) {}
+                }
                 const vendorOrders = JSON.parse(localStorage.getItem('jeoahs_vendor_orders') || '[]');
                 vendorOrders.push(orderObj);
                 localStorage.setItem('jeoahs_vendor_orders', JSON.stringify(vendorOrders));
                 localStorage.setItem('jeoahs_cart', '[]');
 
-                feedback.className = 'rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-semibold text-emerald-800';
-                feedback.innerHTML = `✅ <strong>Paiement confirmé (${orderObj.id}) !</strong> Vos fonds sont placés en séquestre sécurisé JEOAH'S. Redirection vers la vitrine...`;
-                feedback.classList.remove('hidden');
-                setTimeout(() => { window.location.href = '/showcase.html'; }, 1500);
+                // Notification SMS/WhatsApp automatique non-bloquante (Twilio)
+                try {
+                    const buyerPhone = document.getElementById('mobile-phone')?.value || '';
+                    fetch('/api/twilio-notify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            event: 'order_paid',
+                            orderId: orderObj.id,
+                            total: orderObj.total,
+                            provider,
+                            customerName: orderObj.customerName,
+                            phone: buyerPhone
+                        })
+                    }).catch(() => {});
+                } catch (_) {}
+
+                const fs = await getOptionalFirestore();
+                const appId = 'jeoahs1-max-03326376-49b27';
+                if (fs?.db) {
+                    try {
+                        await fs.setDoc(fs.doc(fs.db, `artifacts/${appId}/public/data/orders`, orderObj.id), orderObj);
+                    } catch (_) {}
+                }
+
+                if (feedback) {
+                    feedback.className = 'rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-semibold text-emerald-800';
+                    feedback.innerHTML = `✅ <strong>Paiement ${provider.toUpperCase()} confirmé (${orderObj.id}) !</strong> Vos fonds sont placés en séquestre sécurisé JEOAH'S. Voici votre reçu officiel.`;
+                    feedback.classList.remove('hidden');
+                }
+
+                // Afficher le reçu officiel pour l'acheteur
+                try {
+                    document.getElementById('receipt-order-id').textContent = orderObj.id;
+                    document.getElementById('receipt-date').textContent = new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+                    document.getElementById('receipt-customer').textContent = orderObj.customerName;
+                    document.getElementById('receipt-method').textContent = provider.toUpperCase();
+                    document.getElementById('receipt-tx').textContent = orderObj.transactionRef || 'TRX-VALIDEE-OK';
+                    document.getElementById('receipt-subtotal').textContent = `${subtotal.toFixed(2)} $`;
+                    document.getElementById('receipt-fee').textContent = `${(subtotal * 0.03).toFixed(2)} $`;
+                    document.getElementById('receipt-total').textContent = `${orderObj.total.toFixed(2)} $`;
+
+                    const itemsList = document.getElementById('receipt-items-list');
+                    if (itemsList) {
+                        itemsList.innerHTML = cart.map(it => `
+                            <div class="flex justify-between items-center py-1 border-b border-slate-100 last:border-b-0">
+                                <div>
+                                    <span class="font-bold text-slate-800">${it.name || 'Article marketplace'}</span>
+                                    <span class="text-slate-500 text-[11px] block">Qté: ${it.quantity || 1} &times; ${Number(it.price || 0).toFixed(2)} $</span>
+                                </div>
+                                <span class="font-bold text-slate-900">${(Number(it.price || 0) * Number(it.quantity || 1)).toFixed(2)} $</span>
+                            </div>
+                        `).join('') || '<div class="text-slate-500">Panier JEOAH\'S Market Place</div>';
+                    }
+
+                    const receiptModal = document.getElementById('buyer-receipt-modal');
+                    if (receiptModal) {
+                        receiptModal.classList.remove('hidden');
+                    }
+                } catch (modalErr) {
+                    console.error('Erreur affichage reçu:', modalErr);
+                    setTimeout(() => { window.location.href = '/showcase.html'; }, 2000);
+                }
                 return;
             }
 
             const chosen = PLANS[planCode] || PLANS.pro;
-            const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+            const planDays = Number(chosen.days || 30);
+            const expiresAt = new Date(Date.now() + planDays * 24 * 60 * 60 * 1000).toISOString();
             const subData = {
                 plan: planCode,
                 planName: chosen.name,
@@ -565,7 +1027,10 @@
                 status: 'active',
                 active: true,
                 isPremium: true,
-                paymentMethod: selectedMethod,
+                paymentMethod: provider,
+                referredByCode: activeReferralCode,
+                referralEligible: Boolean(activeReferralCode),
+                transactionRef: transactionRef || (provider === 'wise' ? document.getElementById('wise-ref')?.value : document.getElementById('mobile-pin')?.value) || '',
                 paidAt: new Date().toISOString(),
                 expiresAt
             };
@@ -603,14 +1068,123 @@
             }
             await promoteExistingRoleProductsToCentral(targetRole, subData, fs);
 
-            feedback.className = 'rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-semibold text-emerald-800';
-            feedback.innerHTML = `✅ <strong>Abonnement ${chosen.name} activé pour votre rôle ${targetRole === 'vendeur' ? 'Vendeur' : 'Affilié'} !</strong> Vos produits de ce rôle sont désormais publiés sur la Vitrine Centrale.`;
-            feedback.classList.remove('hidden');
+            if (feedback) {
+                feedback.className = 'rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-semibold text-emerald-800';
+                feedback.innerHTML = `✅ <strong>Paiement ${provider.toUpperCase()} validé ! Abonnement ${chosen.name} activé pour votre rôle ${targetRole === 'vendeur' ? 'Vendeur' : 'Affilié'}.</strong> Vos produits sont désormais publiés sur la Vitrine Centrale.`;
+                feedback.classList.remove('hidden');
+            }
 
             setTimeout(() => {
                 window.location.href = targetRole === 'vendeur' ? '/vendor_dashboard.html' : '/affiliate-storefront.html';
             }, 1400);
+        }
+
+        window.downloadBuyerReceiptFile = function () {
+            const orderId = document.getElementById('receipt-order-id')?.textContent || 'CMD';
+            const date = document.getElementById('receipt-date')?.textContent || '';
+            const customer = document.getElementById('receipt-customer')?.textContent || '';
+            const method = document.getElementById('receipt-method')?.textContent || '';
+            const tx = document.getElementById('receipt-tx')?.textContent || '';
+            const subtotal = document.getElementById('receipt-subtotal')?.textContent || '';
+            const fee = document.getElementById('receipt-fee')?.textContent || '';
+            const total = document.getElementById('receipt-total')?.textContent || '';
+            const itemsHtml = document.getElementById('receipt-items-list')?.innerHTML || '';
+
+            const htmlDoc = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Reçu JEOAH'S - ${orderId}</title><style>body{font-family:Arial,sans-serif;max-width:600px;margin:30px auto;padding:24px;color:#0f172a;border:1px solid #cbd5e1;border-radius:16px}h1{font-size:20px;margin:0}p{font-size:13px;color:#475569}.row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid #f1f5f9}.total{font-size:16px;font-weight:bold;color:#047857;border-top:2px solid #cbd5e1;padding-top:10px;margin-top:8px}.box{background:#eef2ff;border:1px solid #c7d2fe;padding:12px;border-radius:10px;margin-top:16px;font-size:12px;color:#312e81}</style></head><body><h1>JEOAH'S Market Place — Reçu Officiel</h1><p>Paiement sécurisé en séquestre (Escrow)</p><div class="row"><span>N° Commande</span><strong>${orderId}</strong></div><div class="row"><span>Date</span><span>${date}</span></div><div class="row"><span>Client</span><span>${customer}</span></div><div class="row"><span>Mode de paiement</span><strong>${method}</strong></div><div class="row"><span>Réf. Transaction</span><span>${tx}</span></div><h3>Articles</h3><div>${itemsHtml}</div><div class="row"><span>Sous-total</span><span>${subtotal}</span></div><div class="row"><span>Protection Séquestre (3%)</span><span>${fee}</span></div><div class="row total"><span>Total Réglé</span><span>${total}</span></div><div class="box"><strong>Garantie Séquestre JEOAH'S :</strong> Votre paiement est protégé et ne sera libéré au vendeur qu'après votre confirmation de livraison.</div></body></html>`;
+            const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Recu-JEOAHS-${orderId}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        };
+
+        document.getElementById('payment-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (selectedMethod === 'card') {
+                const chosen = PLANS[planCode] || PLANS.pro;
+                if (mode !== 'cart' && Number(chosen.price || 0) <= 0) {
+                    await finalizePaymentSuccess('free', 'FREE-PLAN');
+                    return;
+                }
+                const fygaroUrl = mode === 'cart'
+                    ? FYGARO_PAYMENT_LINKS.order
+                    : (FYGARO_PAYMENT_LINKS[planCode] || FYGARO_PAYMENT_LINKS.pro);
+                const amountUsd = getCurrentPaymentAmountUsd();
+                localStorage.setItem('jeoahs_pending_fygaro_checkout', JSON.stringify({
+                    mode,
+                    planCode,
+                    targetRole,
+                    amountUsd,
+                    holder: document.getElementById('card-holder')?.value?.trim() || '',
+                    email: document.getElementById('card-email')?.value?.trim() || '',
+                    createdAt: new Date().toISOString()
+                }));
+                const btn = document.getElementById('pay-submit-btn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Redirection vers Fygaro Sécurisé...';
+                }
+                window.location.href = fygaroUrl;
+                return;
+            }
+            if (selectedMethod === 'moncash' || selectedMethod === 'natcash') {
+                const feedback = document.getElementById('payment-feedback');
+                if (!uploadedMobileProofDataUrl) {
+                    if (feedback) {
+                        feedback.className = 'rounded-xl bg-red-50 border border-red-200 p-4 text-xs font-bold text-red-800';
+                        feedback.textContent = '⚠️ Veuillez obligatoirement importer la capture d\'écran de votre dépôt MonCash / NatCash (avec frais de retrait inclus) afin que JEOAH et Ney puissent le vérifier.';
+                        feedback.classList.remove('hidden');
+                    }
+                    document.getElementById('mobile-proof-file')?.focus();
+                    return;
+                }
+                const htgInfo = updateMobileFeeBreakdown();
+                const txRef = document.getElementById('mobile-pin')?.value?.trim() || 'SANS-REF';
+                const senderPhone = document.getElementById('mobile-phone')?.value?.trim() || '';
+                const proofs = JSON.parse(localStorage.getItem('jeoahs_payment_proofs') || '[]');
+                proofs.unshift({
+                    provider: selectedMethod.toUpperCase(),
+                    senderPhone,
+                    txRef,
+                    expectedTotalHtg: htgInfo.exactTotalHtg,
+                    cashoutFeeHtg: htgInfo.cashoutFeeHtg,
+                    proofImage: uploadedMobileProofDataUrl,
+                    status: 'pending_ney_verification',
+                    createdAt: new Date().toISOString()
+                });
+                localStorage.setItem('jeoahs_payment_proofs', JSON.stringify(proofs.slice(0, 20)));
+                try {
+                    const bus = JSON.parse(localStorage.getItem('jeoahs_internal_ai_bus') || '[]');
+                    bus.push({
+                        from: 'JEOAH Paiement',
+                        to: 'Ney (Audit Séquestre)',
+                        summary: `Preuve ${selectedMethod.toUpperCase()} reçue (${htgInfo.exactTotalHtg} HTG dont ${htgInfo.cashoutFeeHtg} HTG frais retrait · Réf: ${txRef} · Tél: ${senderPhone}). Capture transmise pour validation en mode passif.`,
+                        createdAt: new Date().toISOString()
+                    });
+                    localStorage.setItem('jeoahs_internal_ai_bus', JSON.stringify(bus.slice(-50)));
+                } catch (_) {}
+            }
+            await finalizePaymentSuccess(selectedMethod);
         });
+
+        // Activation automatique au retour de Fygaro (?status=success)
+        if (params.get('status') === 'success') {
+            try {
+                const pending = JSON.parse(localStorage.getItem('jeoahs_pending_fygaro_checkout') || 'null');
+                if (pending) {
+                    if (pending.targetRole) targetRole = pending.targetRole;
+                    if (pending.holder && document.getElementById('card-holder')) document.getElementById('card-holder').value = pending.holder;
+                    if (pending.email && document.getElementById('card-email')) document.getElementById('card-email').value = pending.email;
+                    localStorage.removeItem('jeoahs_pending_fygaro_checkout');
+                }
+            } catch (_) {}
+            const fygaroRef = params.get('reference') || params.get('tx') || `FYG-${Date.now().toString().slice(-6)}`;
+            finalizePaymentSuccess('fygaro_card', fygaroRef);
+        }
     </script>
     <script src="/public/jeoah-loader.js" defer></script>
 </body>

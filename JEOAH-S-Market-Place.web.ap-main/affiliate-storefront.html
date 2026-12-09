@@ -70,13 +70,35 @@
 
         const urlParams = new URLSearchParams(location.search);
         const storeId = urlParams.get('id');
+        const storeKeyParam = urlParams.get('storeKey') || '';
         const requestedStoreName = urlParams.get('store');
         const authUser = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null');
+        const normEmailKey = e => String(e || '').trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '');
         const targetId = storeId || authUser?.uid || 'guest';
-        const isOwner = Boolean(!storeId || (authUser && authUser.uid && authUser.uid === targetId));
+        const isOwner = storeKeyParam
+            ? Boolean(authUser?.email && normEmailKey(authUser.email) === storeKeyParam)
+            : Boolean(!storeId || (authUser && authUser.uid && authUser.uid === targetId));
         const currentPageRole = ((urlParams.get('role') || authUser?.role || 'affilie').toLowerCase() === 'vendeur') ? 'vendeur' : 'affilie';
         const isVendorPage = currentPageRole === 'vendeur';
         const localStoreKey = isVendorPage ? 'jeoahs_custom_storefront_vendeur' : 'jeoahs_custom_storefront_affilie';
+
+        function trackStorefrontEvent(eventType, prod = {}) {
+            try {
+                fetch('/api/user-sync', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'track_event',
+                        eventType,
+                        storeKey: storeKeyParam || storeData.storeKey || '',
+                        email: isOwner ? (authUser?.email || '') : '',
+                        role: currentPageRole,
+                        productId: prod.id || '',
+                        productName: prod.name || prod.title || ''
+                    })
+                }).catch(() => {});
+            } catch (_) {}
+        }
 
         function isInternalAdminAccount(emailStr) {
             const clean = String(emailStr || authUser?.email || '').trim().toLowerCase();
@@ -435,26 +457,50 @@
             });
         };
 
-        // Supprimer un produit de la vitrine
+        // Supprimer un produit de la vitrine ET de la Vitrine Centrale (sur jeoahs.com & jeoahsmarketplace.com)
         window.deleteProduct = async function (prodId) {
-            if (!confirm("Voulez-vous vraiment retirer ce produit de votre vitrine ?")) return;
+            if (!confirm("Voulez-vous vraiment retirer ce produit de votre vitrine (et de la Vitrine Centrale) ?")) return;
 
-            let localProds = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]').filter(p => p.id !== prodId);
+            const targetProd = storeProducts.find(p => String(p.id) === String(prodId));
+            const prodName = String(targetProd?.name || targetProd?.title || '').trim();
+            const normName = prodName.toLowerCase();
+            const matchesDeleted = (p) => String(p?.id) === String(prodId) || (normName && String(p?.name || p?.title || '').trim().toLowerCase() === normName);
+
+            try {
+                const delIds = JSON.parse(localStorage.getItem('jeoahs_deleted_ids') || '[]');
+                if (!delIds.includes(String(prodId))) delIds.push(String(prodId));
+                localStorage.setItem('jeoahs_deleted_ids', JSON.stringify(delIds.slice(-150)));
+                if (normName) {
+                    const delNames = JSON.parse(localStorage.getItem('jeoahs_deleted_names') || '[]');
+                    if (!delNames.includes(normName)) delNames.push(normName);
+                    localStorage.setItem('jeoahs_deleted_names', JSON.stringify(delNames.slice(-150)));
+                }
+            } catch (_) {}
+
+            let localProds = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]').filter(p => !matchesDeleted(p));
             localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(localProds));
-            let localVendorProds = JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]').filter(p => p.id !== prodId);
+            let localVendorProds = JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]').filter(p => !matchesDeleted(p));
             localStorage.setItem('jeoahs_vendor_products', JSON.stringify(localVendorProds));
+            let localCentralProds = JSON.parse(localStorage.getItem('jeoahs_central_products') || '[]').filter(p => !matchesDeleted(p));
+            localStorage.setItem('jeoahs_central_products', JSON.stringify(localCentralProds));
 
-            try { await deleteDoc(doc(db, `artifacts/${appId}/public/data/affiliate_products`, prodId)); } catch (_) {}
-            try { await deleteDoc(doc(db, `artifacts/${appId}/public/data/products`, prodId)); } catch (_) {}
+            try { await deleteDoc(doc(db, `artifacts/${appId}/public/data/affiliate_products`, String(prodId))); } catch (_) {}
+            try { await deleteDoc(doc(db, `artifacts/${appId}/public/data/products`, String(prodId))); } catch (_) {}
             if (authUser?.email) {
-                fetch('/api/user-sync', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: authUser.email, deletedProductId: prodId })
-                }).catch(() => {});
+                try {
+                    await fetch('/api/user-sync', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            email: authUser.email,
+                            deletedProductId: String(prodId),
+                            deletedProductName: prodName
+                        })
+                    });
+                } catch (_) {}
             }
 
-            storeProducts = storeProducts.filter(p => p.id !== prodId);
+            storeProducts = storeProducts.filter(p => !matchesDeleted(p));
             renderProductGrids();
         };
 
@@ -664,7 +710,13 @@
                 ? filteredByCategory.filter(p => `${p.name || ''} ${p.slogan || ''} ${p.category || ''} ${p.description || ''}`.toLowerCase().includes(searchTerm))
                 : [...filteredByCategory];
 
-            if (sortMode === 'price-asc') {
+            if (sortMode === 'best-sellers') {
+                filtered.sort((a, b) => (Number(b.salesCount || 0) - Number(a.salesCount || 0)) || (Number(b.clicks || 0) - Number(a.clicks || 0)));
+            } else if (sortMode === 'most-visited') {
+                filtered.sort((a, b) => ((Number(b.views || 0) + Number(b.clicks || 0)) - (Number(a.views || 0) + Number(a.clicks || 0))));
+            } else if (sortMode === 'newest') {
+                filtered.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            } else if (sortMode === 'price-asc') {
                 filtered.sort((a, b) => (parseFloat(String(a.price || 0).replace(/[^0-9.]/g, '')) || 0) - (parseFloat(String(b.price || 0).replace(/[^0-9.]/g, '')) || 0));
             } else if (sortMode === 'price-desc') {
                 filtered.sort((a, b) => (parseFloat(String(b.price || 0).replace(/[^0-9.]/g, '')) || 0) - (parseFloat(String(a.price || 0).replace(/[^0-9.]/g, '')) || 0));
@@ -732,7 +784,7 @@
                                     Comparer (${p.offers.length}) ›
                                 </button>
                             ` : hasOffers && p.offers.length === 1 ? `
-                                <a href="${esc(p.offers[0].url || p.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] text-center transition shadow-sm">
+                                <a href="${esc(p.offers[0].url || p.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="trackStorefrontEvent('product_click', { id: '${esc(p.id)}', name: '${esc(p.name)}' })" class="block w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] text-center transition shadow-sm">
                                     ⚡ Acheter maintenant ›
                                 </a>
                             ` : `
@@ -774,6 +826,7 @@
         window.openStoreCompareModal = function (prodId) {
             const prod = storeProducts.find(item => String(item.id) === String(prodId));
             if (!prod) return;
+            trackStorefrontEvent('product_view', prod);
             const offers = Array.isArray(prod.offers) && prod.offers.length ? prod.offers : [];
             const brandColors = {
                 amazon: 'bg-slate-900 text-amber-400',
@@ -797,38 +850,135 @@
                 modal.className = 'fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4';
                 document.body.appendChild(modal);
             }
-            const renderStoreOfferCards = (list) => list.map((offer, idx) => `
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-3">
-                            <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide ${getBadgeClass(offer.platform)}">${esc(offer.platform || 'Partenaire')}</span>
-                            ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
+            let currentStoreOffers = offers;
+
+            window.showPlatformModelsInStore = function (idx) {
+                const off = currentStoreOffers[idx];
+                const drawer = document.getElementById('store-compare-models-drawer');
+                const gridEl = document.getElementById('store-compare-offers-grid');
+                if (!off || !drawer || !gridEl) return;
+                const models = Array.isArray(off.alternatives) && off.alternatives.length ? off.alternatives : [off];
+                gridEl.classList.add('hidden');
+                drawer.classList.remove('hidden');
+                drawer.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                        <div>
+                            <h4 class="text-sm font-black text-slate-900">Modèles disponibles sur ${esc(off.platform)} (${models.length})</h4>
+                            <p class="text-[11px] text-slate-500">Choisissez votre modèle ici sur JEOAH'S avant de finaliser l'achat sur la plateforme.</p>
                         </div>
-                        <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
-                            <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
-                        </div>
-                        <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(offer.title || prod.name)}</p>
-                        <p class="text-sm font-black text-purple-800 mt-1">${esc(offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›')}</p>
+                        <button type="button" onclick="document.getElementById('store-compare-models-drawer').classList.add('hidden'); document.getElementById('store-compare-offers-grid').classList.remove('hidden');" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">
+                            ← Retour aux plateformes
+                        </button>
                     </div>
-                    <a href="${esc(offer.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
-                        ⚡ Acheter sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
-                    </a>
-                </div>
-            `).join('');
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 pt-3">
+                        ${models.map((m, mIdx) => `
+                            <div class="rounded-2xl border ${mIdx === 0 ? 'border-purple-300 bg-purple-50/30' : 'border-slate-200 bg-white'} p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
+                                <div>
+                                    <div class="flex items-center justify-between gap-1.5 mb-2">
+                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${getBadgeClass(off.platform)}">${esc(off.platform)}</span>
+                                        ${mIdx === 0 ? '<span class="text-[10px] font-extrabold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">Plus proche du modèle</span>' : `<span class="text-[10px] text-slate-400">Modèle #${mIdx + 1}</span>`}
+                                    </div>
+                                    <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-2 flex items-center justify-center">
+                                        <img src="${esc(m.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(m.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
+                                    </div>
+                                    <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(m.title || prod.name)}</p>
+                                    <p class="text-sm font-black text-purple-800 mt-1">${esc(m.price || 'Voir le prix')}</p>
+                                </div>
+                                <a href="${esc(m.url || off.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="trackStorefrontEvent('product_click', { id: '${esc(prod.id)}', name: '${esc(prod.name)}' })" class="block w-full py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
+                                    ⚡ Terminer l'achat ›
+                                </a>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            };
+
+            window.askJeoahCompareStore = async function (customQ) {
+                const inp = document.getElementById('store-compare-jeoah-input');
+                const out = document.getElementById('store-compare-jeoah-answer');
+                const qText = String(customQ || inp?.value || '').trim() || `Aide-moi à choisir entre ces offres pour ${prod.name}`;
+                if (!out) return;
+                out.classList.remove('hidden');
+                out.innerHTML = `<i class="fas fa-spinner fa-spin text-purple-700 mr-1.5"></i> JEOAH analyse les modèles et les différences pour vous...`;
+                const summaryContext = currentStoreOffers.map(o => `${o.platform}: ${o.priceRange || o.price || 'N/A'} (${o.title || ''}${o.alternatives?.length > 1 ? ` — ${o.alternatives.length} modèles de ${o.priceRange}` : ''})`).join(' | ');
+                try {
+                    const res = await fetch('/api/jeoah', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            language: localStorage.getItem('jeoahs-lang') || 'fr',
+                            role: 'acheteur',
+                            prompt: `Contexte comparateur JEOAH'S pour "${prod.name}": ${summaryContext}. Question acheteur: ${qText}. Réponds concrètement en aidant l'acheteur à comparer les modèles (kit complet vs pièce seule, livraison rapide Amazon vs prix AliExpress/Shein) jusqu'au choix final.`
+                        })
+                    });
+                    const data = await res.json().catch(() => null);
+                    out.innerHTML = `<i class="fas fa-robot text-purple-700 mr-1.5"></i> ${esc(data?.reply || 'Vérifiez si le modèle inclut le kit complet ou un outil seul dans « Voir les modèles », puis choisissez entre Amazon (rapide) et AliExpress (économique).')}`;
+                } catch (_) {
+                    out.innerHTML = `<i class="fas fa-robot text-purple-700 mr-1.5"></i> Conseil JEOAH : cliquez sur « Voir les modèles » pour vérifier le lot complet puis cliquez pour finaliser sur la plateforme choisie.`;
+                }
+            };
+
+            const renderStoreOfferCards = (list) => {
+                currentStoreOffers = list;
+                return list.map((offer, idx) => {
+                    const altsCount = Array.isArray(offer.alternatives) ? offer.alternatives.length : 0;
+                    const displayPrice = offer.priceRange || offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›';
+                    const actionHref = offer.optimizedSearchUrl || offer.url || '#';
+                    return `
+                        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-3">
+                                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide ${getBadgeClass(offer.platform)}">${esc(offer.platform || 'Partenaire')}</span>
+                                    ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
+                                </div>
+                                <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
+                                    <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
+                                </div>
+                                <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(offer.title || prod.name)}</p>
+                                <p class="text-sm font-black text-purple-800 mt-1">${esc(displayPrice)}</p>
+                                ${altsCount > 1 ? `<p class="text-[10px] font-bold text-indigo-700 mt-0.5">${altsCount} modèles trouvés — cliquez pour choisir ici</p>` : ''}
+                            </div>
+                            <div class="space-y-1.5">
+                                ${altsCount > 1 ? `
+                                    <button type="button" onclick="showPlatformModelsInStore(${idx})" class="block w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs text-center transition shadow-sm">
+                                        👀 Voir les ${altsCount} modèles (${esc(offer.platform)}) ›
+                                    </button>
+                                ` : ''}
+                                <a href="${esc(actionHref)}" target="_blank" rel="noopener noreferrer" onclick="trackStorefrontEvent('product_click', { id: '${esc(prod.id)}', name: '${esc(prod.name)}' })" class="block w-full py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
+                                    ⚡ Terminer sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            };
 
             modal.innerHTML = `
-                <div class="bg-slate-50 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-purple-200 p-6 sm:p-7 space-y-5">
+                <div class="bg-slate-50 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-purple-200 p-6 sm:p-7 space-y-4">
                     <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
                         <div>
                             <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-100 px-3 py-1 rounded-full">Comparateur Multi-Plateformes JEOAH'S</span>
                             <h3 id="store-compare-modal-title" class="text-xl font-black text-slate-900 mt-2">${esc(prod.name)}</h3>
-                            <p class="text-xs text-slate-600 mt-1">Comparez toutes les offres en parallèle et finalisez votre commande directement sur la plateforme choisie.</p>
+                            <p class="text-xs text-slate-600 mt-1">Comparez les modèles et fourchettes de prix sur JEOAH'S sans quitter le site, avec JEOAH IA pour vous guider jusqu'à l'achat.</p>
                         </div>
                         <button type="button" onclick="document.getElementById('store-compare-modal').remove()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
                     </div>
                     <div id="store-compare-jeoah-summary" class="rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 p-4 text-xs text-purple-950 font-semibold leading-relaxed">
-                        <i class="fas fa-robot text-purple-700 mr-1.5"></i> JEOAH compare les prix en direct (API AliExpress &amp; partenaires) pour vous conseiller la meilleure offre...
+                        <i class="fas fa-robot text-purple-700 mr-1.5"></i> JEOAH compare les prix et modèles disponibles en direct (API AliExpress &amp; partenaires)...
                     </div>
+                    <div class="rounded-2xl bg-white border border-purple-200 p-3.5 space-y-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-[11px] font-extrabold text-purple-800 mr-1"><i class="fas fa-sparkles mr-1"></i>Copilote JEOAH :</span>
+                            <button type="button" onclick="askJeoahCompareStore('Quelle est la différence entre ces offres et quel modèle choisir ?')" class="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10px] font-bold">⚖️ Quelle différence entre ces modèles ?</button>
+                            <button type="button" onclick="askJeoahCompareStore('Lequel offre le meilleur rapport qualité-prix pour commander maintenant ?')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold">🏆 Meilleur rapport qualité-prix ?</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input id="store-compare-jeoah-input" type="text" placeholder="Posez une question à JEOAH avant d'acheter (ex: est-ce le kit complet ?)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-purple-500">
+                            <button type="button" onclick="askJeoahCompareStore()" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shrink-0">Demander</button>
+                        </div>
+                        <div id="store-compare-jeoah-answer" class="hidden rounded-xl bg-purple-50/70 border border-purple-100 p-3 text-xs text-slate-800 leading-relaxed"></div>
+                    </div>
+                    <div id="store-compare-models-drawer" class="hidden rounded-2xl bg-white border border-indigo-200 p-4"></div>
                     <div id="store-compare-offers-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">${renderStoreOfferCards(offers)}</div>
                 </div>
             `;
@@ -923,14 +1073,23 @@
             const favEl = document.getElementById('nav-fav-count');
             const cartEl = document.getElementById('nav-cart-count');
             const salesEl = document.getElementById('store-sales-stat');
+            const visitsEl = document.getElementById('store-visits-stat');
             const ratingEl = document.getElementById('store-rating-stat');
             const ratingCountEl = document.getElementById('store-rating-count');
             if (notifEl) notifEl.textContent = String(realNotifs);
             if (favEl) favEl.textContent = String(realFavs);
             if (cartEl) cartEl.textContent = String(realCart);
-            if (salesEl) salesEl.textContent = String(realOrders);
+            if (salesEl) salesEl.textContent = String(Math.max(realOrders, Number(storeData.salesCount || 0)));
+            if (visitsEl) visitsEl.textContent = String(Number(storeData.visitsCount || 0));
             if (ratingEl) ratingEl.innerHTML = `<i class="fas fa-star text-amber-400 text-sm"></i> ${avgRating}`;
             if (ratingCountEl) ratingCountEl.textContent = `(${realReviews.length} avis)`;
+
+            if (!isOwner) {
+                document.getElementById('switch-role-space-btn')?.classList.add('hidden');
+                document.getElementById('role-dashboard-link')?.classList.add('hidden');
+                document.getElementById('role-customize-top-btn')?.classList.add('hidden');
+                document.getElementById('role-add-product-link')?.classList.add('hidden');
+            }
         }
 
         async function loadStorefront() {
@@ -939,9 +1098,9 @@
                 ? JSON.parse(localStorage.getItem('jeoahs_vendor_profile') || 'null')
                 : JSON.parse(localStorage.getItem('jeoahs_affiliate_profile') || 'null');
 
-            if (customSaved && !requestedStoreName) {
+            if (customSaved && !requestedStoreName && !storeKeyParam) {
                 storeData = { ...storeData, ...customSaved, role: currentPageRole };
-            } else if (localRoleProfile && !requestedStoreName) {
+            } else if (localRoleProfile && !requestedStoreName && !storeKeyParam) {
                 if (isVendorPage) {
                     storeData.name = localRoleProfile.storeName || storeData.name;
                     storeData.bio = localRoleProfile.storeDescription || storeData.bio;
@@ -963,9 +1122,36 @@
                 }
             }
 
+            let publicStoreProducts = null;
+            if (storeKeyParam) {
+                try {
+                    const pubRes = await fetch(`/api/user-sync?storeKey=${encodeURIComponent(storeKeyParam)}&role=${encodeURIComponent(currentPageRole)}`, { cache: 'no-store' });
+                    const pubJson = await pubRes.json().catch(() => null);
+                    if (pubJson?.ok && pubJson.store) {
+                        const s = pubJson.store;
+                        storeData = {
+                            ...storeData,
+                            storeKey: s.id,
+                            name: s.name || storeData.name,
+                            bio: s.bio || storeData.bio,
+                            aboutDetails: s.aboutDetails || s.bio || storeData.aboutDetails,
+                            avatar: s.avatar || storeData.avatar,
+                            heroImage: s.heroImage || storeData.heroImage,
+                            category: s.category || storeData.category,
+                            location: s.location || storeData.location,
+                            hours: s.hours || storeData.hours,
+                            visitsCount: Number(s.visitsCount || 0),
+                            clicksCount: Number(s.clicksCount || 0),
+                            salesCount: Number(s.salesCount || 0)
+                        };
+                        publicStoreProducts = Array.isArray(pubJson.products) ? pubJson.products : [];
+                    }
+                } catch (_) {}
+            }
+
             let profileCloudProds = [];
             try {
-                if (storeId) {
+                if (storeId && !storeKeyParam) {
                     const profSnap = await getDoc(doc(db, 'profiles', storeId));
                     if (profSnap.exists()) {
                         const profData = profSnap.data();
@@ -991,8 +1177,10 @@
 
             // Synchronisation fiable Téléphone <-> Laptop par adresse e-mail via /api/user-sync (GET d'abord pour ne jamais écraser le cloud avec un ancien cache local !)
             let emailSyncProds = [];
+            let deletedIds = new Set(JSON.parse(localStorage.getItem('jeoahs_deleted_ids') || '[]').map(String));
+            let deletedNames = new Set(JSON.parse(localStorage.getItem('jeoahs_deleted_names') || '[]').map(s => String(s || '').trim().toLowerCase()).filter(Boolean));
             try {
-                if (authUser?.email && !requestedStoreName) {
+                if (authUser?.email && !requestedStoreName && isOwner && publicStoreProducts === null) {
                     const normalizedEmail = String(authUser.email).trim().toLowerCase();
                     const prevSyncedEmail = String(localStorage.getItem('jeoahs_last_synced_email') || '').trim().toLowerCase();
                     const accountSwitched = Boolean(prevSyncedEmail && prevSyncedEmail !== normalizedEmail);
@@ -1012,9 +1200,20 @@
                     const getRes = await fetch(`/api/user-sync?email=${encodeURIComponent(authUser.email)}`, { cache: 'no-store' });
                     const getJson = await getRes.json().catch(() => null);
                     let cloudData = getJson?.ok ? getJson.data : null;
+                    (cloudData?.deletedProductIds || []).forEach(id => deletedIds.add(String(id)));
+                    (cloudData?.deletedProductNames || []).forEach(nm => {
+                        const clean = String(nm || '').trim().toLowerCase();
+                        if (clean) deletedNames.add(clean);
+                    });
+                    if (cloudData?.storeStats) {
+                        storeData.visitsCount = Number(cloudData.storeStats[`visits_${currentPageRole}`] || cloudData.storeStats.visits || 0);
+                        storeData.clicksCount = Number(cloudData.storeStats.clicks || 0);
+                        storeData.salesCount = Number(cloudData.storeStats.sales || 0);
+                    }
 
-                    const localAff = accountSwitched ? [] : JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
-                    const localVen = accountSwitched ? [] : JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]');
+                    const isNotDeleted = (item) => item && !deletedIds.has(String(item.id)) && !deletedNames.has(String(item.name || item.title || '').trim().toLowerCase());
+                    const localAff = accountSwitched ? [] : JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]').filter(isNotDeleted);
+                    const localVen = accountSwitched ? [] : JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]').filter(isNotDeleted);
                     const cloudRoleSf = isVendorPage ? cloudData?.storefront_vendeur : cloudData?.storefront_affilie;
                     const needsHeroBackfill = !accountSwitched && isValidMediaUrl(storeData.heroImage) && !isDefaultLogoUrl(storeData.heroImage) && isDefaultLogoUrl(cloudRoleSf?.heroImageUrl);
 
@@ -1084,9 +1283,18 @@
 
             applyStoreHeaderData();
 
+            const visitFlag = `jeoahs_visited_${storeKeyParam || normEmailKey(authUser?.email) || 'local'}_${currentPageRole}`;
+            if (!sessionStorage.getItem(visitFlag)) {
+                sessionStorage.setItem(visitFlag, '1');
+                trackStorefrontEvent('store_visit');
+            }
+
             const isVendorRoleView = (urlParams.get('role') || storeData.role || authUser?.role || 'affilie').toLowerCase() === 'vendeur';
-            let userAddedProds = isVendorRoleView ? [...emailSyncProds] : [...emailSyncProds, ...profileCloudProds];
-            if (!isVendorRoleView) {
+            let userAddedProds = publicStoreProducts !== null
+                ? [...publicStoreProducts]
+                : (isVendorRoleView ? [...emailSyncProds] : [...emailSyncProds, ...profileCloudProds]);
+
+            if (!isVendorRoleView && publicStoreProducts === null) {
                 try {
                     if (storeId) {
                         const pSnap = await getDocs(query(collection(db, `artifacts/${appId}/public/data/affiliate_products`), where('affiliateId', '==', storeId)));
@@ -1101,22 +1309,28 @@
                 } catch (_) {}
             }
 
-            const vendorProds = JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]');
-            const affiliateProds = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
-            const combinedLocal = isVendorRoleView
-                ? (Array.isArray(vendorProds) ? vendorProds : [])
-                : (Array.isArray(affiliateProds) ? affiliateProds : []);
-            const existingIds = new Set(userAddedProds.map(item => String(item.id)));
-            combinedLocal.forEach(item => {
-                if (!existingIds.has(String(item.id))) {
-                    userAddedProds.push(item);
-                    existingIds.add(String(item.id));
-                }
-            });
+            if (publicStoreProducts === null) {
+                const vendorProds = JSON.parse(localStorage.getItem('jeoahs_vendor_products') || '[]');
+                const affiliateProds = JSON.parse(localStorage.getItem('jeoahs_affiliate_products') || '[]');
+                const combinedLocal = isVendorRoleView
+                    ? (Array.isArray(vendorProds) ? vendorProds : [])
+                    : (Array.isArray(affiliateProds) ? affiliateProds : []);
+                const existingIds = new Set(userAddedProds.map(item => String(item.id)));
+                combinedLocal.forEach(item => {
+                    if (!existingIds.has(String(item.id))) {
+                        userAddedProds.push(item);
+                        existingIds.add(String(item.id));
+                    }
+                });
+            }
 
-            // Filtrer les anciens produits de test vides (sans titre réel ou image placeholder verte)
+            // Filtrer les anciens produits de test vides + les produits supprimés par l'utilisateur
             const validProds = userAddedProds.filter(p => {
+                if (!p) return false;
+                if (deletedIds.has(String(p.id))) return false;
                 const rawName = String(p?.name || p?.title || '').trim();
+                const normName = rawName.toLowerCase();
+                if (normName && deletedNames.has(normName)) return false;
                 if (!rawName || rawName === 'Produit...' || rawName === 'Produit recommandé') return false;
                 const img = String((Array.isArray(p?.images) && p.images[0]) || p?.imageUrl || p?.image || '');
                 if (img.includes('Produit%20recommand') && !p?.offers?.length) return false;
@@ -1324,6 +1538,10 @@
                         <span class="text-[11px] text-slate-500">Ventes réelles</span>
                     </div>
                     <div class="pb-2 border-b border-slate-100">
+                        <strong id="store-visits-stat" class="text-xl font-black text-slate-900 block leading-none">0</strong>
+                        <span class="text-[11px] text-slate-500">Visites boutique</span>
+                    </div>
+                    <div class="pb-2 border-b border-slate-100">
                         <strong id="store-rating-stat" class="text-base font-black text-slate-900 flex items-center gap-1 leading-none">
                             <i class="fas fa-star text-amber-400 text-sm"></i> 0.0
                         </strong>
@@ -1391,7 +1609,10 @@
                         <!-- Trier par -->
                         <select id="storefront-sort-select"
                             class="px-3 py-1.5 border border-slate-200 rounded-xl text-xs font-semibold bg-white text-slate-700 focus:outline-none">
-                            <option value="popular">Trier par</option>
+                            <option value="popular">🧭 Classement JEOAH</option>
+                            <option value="best-sellers">🔥 Les plus vendus</option>
+                            <option value="most-visited">👁️ Les plus visités</option>
+                            <option value="newest">🆕 Nouveautés</option>
                             <option value="price-asc">Prix croissant</option>
                             <option value="price-desc">Prix décroissant</option>
                         </select>

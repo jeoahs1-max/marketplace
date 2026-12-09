@@ -1,11 +1,80 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
-    <title>Test</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Commandes &amp; Séquestre Vendeur — JEOAH'S Market Place</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #0f172a; }</style>
 </head>
-<body>
-    <h1>Bonjour le monde!</h1>
-    <p>Si vous voyez cette page, le déploiement fonctionne.</p>
+<body class="min-h-screen flex flex-col">
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <a href="/vendor_dashboard.html" class="flex items-center gap-2.5 font-extrabold text-slate-900">
+                <img src="/public/assets/logo.png" alt="JEOAH'S" class="w-9 h-9 rounded-xl object-cover">
+                <span>Commandes Vendeur <span class="block text-[10px] font-bold text-indigo-600 uppercase">Séquestre &amp; Livraison PIN</span></span>
+            </a>
+            <div class="flex items-center gap-2 text-xs font-bold">
+                <a href="/vendor_dashboard.html" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"><i class="fas fa-arrow-left mr-1"></i> Tableau de bord</a>
+                <a href="/messages.html" class="px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white"><i class="fas fa-comments mr-1"></i> Messagerie</a>
+            </div>
+        </div>
+    </header>
 
-    <script src="/public/jeoah-loader.js" defer></script></body>
+    <main class="max-w-5xl w-full mx-auto px-4 py-6 flex-1 space-y-5">
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4 text-xs text-indigo-950 space-y-1">
+            <p class="font-extrabold text-sm text-indigo-900"><i class="fas fa-shield-alt text-indigo-600 mr-1.5"></i> Règles obligatoires : Séquestre, Confidentialité &amp; Confirmation Code PIN</p>
+            <p>Les fonds payés par l'acheteur restent en séquestre sur JEOAH'S jusqu'à remise du colis et confirmation du code PIN à 4 chiffres. Aucun numéro personnel n'est échangé avant paiement.</p>
+        </div>
+
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h1 class="text-lg font-extrabold text-slate-900">Mes commandes reçues (<span id="orders-count">0</span>)</h1>
+                <a href="/vendor-setup.html#payouts" class="text-xs font-bold text-indigo-700 hover:underline">Configurer mes retraits &rarr;</a>
+            </div>
+            <div id="vendor-orders-list" class="divide-y divide-slate-100 text-sm"></div>
+        </section>
+    </main>
+
+    <div id="footer-container"></div>
+
+    <script>
+        function renderOrders() {
+            const listEl = document.getElementById('vendor-orders-list');
+            const countEl = document.getElementById('orders-count');
+            const orders = JSON.parse(localStorage.getItem('jeoahs_vendor_orders') || '[]');
+            if (countEl) countEl.textContent = String(orders.length);
+            if (!orders.length) {
+                listEl.innerHTML = `<div class="py-10 text-center text-slate-500 text-xs space-y-2">
+                    <i class="fas fa-clipboard-check text-3xl text-slate-300"></i>
+                    <p class="font-bold text-slate-700 text-sm">Aucune commande reçue pour le moment.</p>
+                    <p>Partagez votre vitrine personnalisée pour recevoir vos premières commandes protégées en séquestre.</p>
+                    <a href="/affiliate-storefront.html?role=vendeur" class="inline-block mt-2 px-4 py-2 rounded-xl bg-purple-700 text-white font-bold">Voir ma Vitrine Vendeur</a>
+                </div>`;
+                return;
+            }
+            listEl.innerHTML = orders.slice().reverse().map(o => {
+                const confirmed = o.buyerConfirmed === true || o.buyerDeliveredConfirmed === true;
+                return `<div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <strong class="text-slate-900">Commande ${String(o.id || '').replace(/</g, '&lt;')}</strong>
+                            ${confirmed
+                                ? '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">✅ Livrée · Fonds débloqués</span>'
+                                : '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-bold">🔒 En séquestre (attente confirmation acheteur)</span>'}
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">${String(o.customerName || 'Acheteur').replace(/</g, '&lt;')} · Total : <strong>$${Number(o.total || 0).toFixed(2)} USD</strong> · ${String(o.paymentMethod || 'JEOAH').toUpperCase()}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <a href="/messages.html" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 text-xs font-bold hover:bg-indigo-100">Bon de Livraison &amp; Chat</a>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        renderOrders();
+    </script>
+    <script src="/public/jeoah-loader.js" defer></script>
+</body>
 </html>

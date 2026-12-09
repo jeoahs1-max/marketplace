@@ -180,6 +180,13 @@ function scoreCandidateRelevance(candidateTitle, sourceTitle, plan) {
     }
   }
 
+  // Bonus si la source est un kit/ensemble multi-pièces et le candidat aussi
+  const isKitSource = /\b(kit|set|combo|ensemble|pack|\d+\s*-?\s*(?:pc|pcs|piece|pieces|pi[eè]ces))\b/i.test(srcLow);
+  if (isKitSource) {
+    if (/\b(kit|set|combo|ensemble|tools|pack|\d+\s*-?\s*(?:pc|pcs|piece|pieces))\b/i.test(titleLow)) score += 7;
+    if (/\b(1\s*pc|single\s+piece|single\s+roller)\b/i.test(titleLow)) score -= 3;
+  }
+
   // Bonus pour chaque mot-clé central ou obligatoire présent
   const core = [...new Set([...(plan?.mustMatchAny || []), ...(plan?.coreKeywords || [])])];
   const fallbackCore = core.length
@@ -189,6 +196,15 @@ function scoreCandidateRelevance(candidateTitle, sourceTitle, plan) {
     if (kw && titleLow.includes(kw)) score += 4;
   }
   return score;
+}
+
+function buildRangeAndModels(ranked = []) {
+  const models = ranked.slice(0, 6).map(({ score, ...rest }) => rest);
+  const nums = models.map(m => Number(m.priceNum || 0)).filter(n => n > 0);
+  const minP = nums.length ? Math.min(...nums) : 0;
+  const maxP = nums.length ? Math.max(...nums) : 0;
+  const priceRange = (nums.length >= 2 && (maxP - minP) >= 0.05) ? `$${minP.toFixed(2)} - $${maxP.toFixed(2)}` : '';
+  return { best: ranked[0], priceRange, alternatives: models };
 }
 
 async function fetchAliExpressOnce(keywords, trackingId, language = 'EN', debug = {}) {
@@ -269,7 +285,7 @@ async function queryAliExpressLive(plan, sourceTitle, trackingId = 'default', de
         .sort((a, b) => b.score - a.score);
 
       collected = collected.concat(scored);
-      if (scored.length && scored[0].score >= 8) break;
+      if (collected.length >= 12 && scored[0]?.score >= 12) break;
     }
   }
 
@@ -285,10 +301,11 @@ async function queryAliExpressLive(plan, sourceTitle, trackingId = 'default', de
       return true;
     });
 
-  const best = ranked[0];
+  const { best, priceRange, alternatives } = buildRangeAndModels(ranked);
   return {
     ...best,
-    alternatives: ranked.slice(0, 3).map(({ score, ...rest }) => rest)
+    priceRange,
+    alternatives
   };
 }
 
@@ -370,10 +387,11 @@ async function queryEbayLive(plan, sourceTitle, ebayCampaignId = '', debug = {})
       .sort((a, b) => b.score - a.score);
 
     if (ranked.length) {
-      const best = ranked[0];
+      const { best, priceRange, alternatives } = buildRangeAndModels(ranked);
       return {
         ...best,
-        alternatives: ranked.slice(0, 3).map(({ score, ...rest }) => rest)
+        priceRange,
+        alternatives
       };
     }
   }
@@ -487,10 +505,11 @@ async function queryAmazonLive(plan, sourceTitle, partnerTag = '', debug = {}) {
           .sort((a, b) => b.score - a.score);
 
         if (ranked.length) {
-          const best = ranked[0];
+          const { best, priceRange, alternatives } = buildRangeAndModels(ranked);
           return {
             ...best,
-            alternatives: ranked.slice(0, 3).map(({ score, ...rest }) => rest)
+            priceRange,
+            alternatives
           };
         }
       } catch (e) {
@@ -506,22 +525,29 @@ function buildJeoahBuyerSummary(productName, offers) {
     .map(o => ({
       platform: o.platform,
       priceStr: o.price,
+      priceRange: o.priceRange || '',
+      altsCount: Array.isArray(o.alternatives) ? o.alternatives.length : 0,
       num: parseFloat(String(o.price || '').replace(/[^0-9.]/g, '')) || 0
     }))
     .filter(o => o.num > 0)
     .sort((a, b) => a.num - b.num);
 
+  const multiNoteObj = priced.find(o => o.altsCount > 1 && o.priceRange);
+  const multiNote = multiNoteObj
+    ? ` (${multiNoteObj.altsCount} modèles sur ${multiNoteObj.platform} de ${multiNoteObj.priceRange} — cliquez sur la plateforme pour voir chaque modèle ici même)`
+    : '';
+
   if (priced.length >= 2) {
     const cheapest = priced[0];
     const highest = priced[priced.length - 1];
     const diff = (highest.num - cheapest.num).toFixed(2);
-    return `💡 Conseil JEOAH pour « ${String(productName || 'ce produit').slice(0, 48)} » : l’offre la plus économique est sur ${cheapest.platform} (${cheapest.priceStr}, soit $${diff} de moins que ${highest.platform} à ${highest.priceStr}). Choisissez Amazon pour une livraison ultra-rapide et garantie officielle, ou ${cheapest.platform} pour payer le prix le plus bas.`;
+    return `💡 Conseil JEOAH pour « ${String(productName || 'ce produit').slice(0, 48)} » : l’offre la plus économique démarre sur ${cheapest.platform} (${cheapest.priceRange || cheapest.priceStr}, soit jusqu'à $${diff} d'écart vs ${highest.platform} à ${highest.priceStr})${multiNote}. Amazon reste idéal pour la livraison ultra-rapide et ${cheapest.platform} pour le meilleur tarif.`;
   }
   if (priced.length === 1) {
     const only = priced[0];
-    return `💡 Conseil JEOAH : le prix vérifié sur ${only.platform} est de ${only.priceStr}. Cliquez aussi sur les offres comparatives ci-dessous pour vérifier les promos flash du jour avant de commander.`;
+    return `💡 Conseil JEOAH : le prix vérifié sur ${only.platform} est de ${only.priceRange || only.priceStr}${multiNote}. Cliquez sur les cartes ci-dessous pour comparer les modèles et poser vos questions à JEOAH avant d'acheter.`;
   }
-  return `💡 Conseil JEOAH : comparez les tarifs en direct sur chaque plateforme partenaire ci-dessous (Amazon pour la rapidité, AliExpress et Shein pour les petits prix) puis commandez sur celle qui correspond le mieux à votre budget.`;
+  return `💡 Conseil JEOAH : comparez les tarifs en direct sur chaque plateforme partenaire ci-dessous (Amazon pour la rapidité, AliExpress et Shein pour les petits prix) puis choisissez le modèle idéal.`;
 }
 
 function isLikelySameBrand(sourceTitle, matchTitle) {
@@ -596,6 +622,7 @@ module.exports = async (req, res) => {
 
     if (aliLive && aliLive.price) {
       enrichedOffers[aliIdx].price = aliLive.price;
+      if (aliLive.priceRange) enrichedOffers[aliIdx].priceRange = aliLive.priceRange;
       if (aliLive.title) enrichedOffers[aliIdx].title = aliLive.title;
       if (aliLive.imageUrl) enrichedOffers[aliIdx].imageUrl = aliLive.imageUrl;
       if (aliLive.url) enrichedOffers[aliIdx].url = aliLive.url;
@@ -607,6 +634,7 @@ module.exports = async (req, res) => {
 
     if (ebayLive && ebayLive.price) {
       enrichedOffers[ebayIdx].price = ebayLive.price;
+      if (ebayLive.priceRange) enrichedOffers[ebayIdx].priceRange = ebayLive.priceRange;
       if (ebayLive.title) enrichedOffers[ebayIdx].title = ebayLive.title;
       if (ebayLive.imageUrl) enrichedOffers[ebayIdx].imageUrl = ebayLive.imageUrl;
       if (ebayLive.url) enrichedOffers[ebayIdx].url = ebayLive.url;
@@ -618,6 +646,7 @@ module.exports = async (req, res) => {
 
     if (amazonLive && (amazonLive.price || amazonLive.imageUrl)) {
       if (amazonLive.price) enrichedOffers[amzIdx].price = amazonLive.price;
+      if (amazonLive.priceRange) enrichedOffers[amzIdx].priceRange = amazonLive.priceRange;
       if (amazonLive.title) enrichedOffers[amzIdx].title = amazonLive.title;
       if (amazonLive.imageUrl) enrichedOffers[amzIdx].imageUrl = amazonLive.imageUrl;
       if (amazonLive.url) enrichedOffers[amzIdx].url = amazonLive.url;

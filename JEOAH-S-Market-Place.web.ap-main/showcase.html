@@ -256,9 +256,16 @@
 
         <!-- Boutiques en vedette -->
         <section class="bg-white rounded-2xl border border-purple-100 shadow-sm p-5">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 class="text-lg font-extrabold text-slate-900">Boutiques en vedette</h2>
-            <a href="/affiliate-storefront.html" class="text-xs font-bold text-purple-700 hover:underline">Voir tout →</a>
+            <div class="flex items-center gap-2">
+              <select id="stores-sort-select" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                <option value="top">🏆 Top Boutiques</option>
+                <option value="sales">🔥 Les plus vendues</option>
+                <option value="visits">👁️ Les plus visitées</option>
+              </select>
+              <a href="/affiliate-storefront.html" class="text-xs font-bold text-purple-700 hover:underline">Voir tout →</a>
+            </div>
           </div>
           <div id="stores" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5"></div>
         </section>
@@ -270,7 +277,15 @@
               <h2 class="text-lg font-extrabold text-slate-900">Produits populaires</h2>
               <p id="market-status" class="text-xs text-slate-500">Découvrez les produits en vedette et les offres des boutiques vérifiées.</p>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select id="market-sort-select" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700">
+                <option value="category">🧭 Classement JEOAH</option>
+                <option value="best-sellers">🔥 Les plus vendus</option>
+                <option value="most-visited">👁️ Les plus visités</option>
+                <option value="newest">🆕 Nouveautés</option>
+                <option value="price-asc">Prix croissant</option>
+                <option value="price-desc">Prix décroissant</option>
+              </select>
               <select id="currency" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700">
                 <option value="USD">USD ($)</option>
                 <option value="EUR">EUR (€)</option>
@@ -403,6 +418,24 @@
       return formatPriceVal(raw);
     }
 
+    function trackShowcaseEvent(eventType, p = {}) {
+      try {
+        fetch('/api/user-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'track_event',
+            eventType,
+            storeKey: p.storeId || p.ownerKey || '',
+            email: p.ownerEmail || p.email || '',
+            role: p.storeRole || p.role || '',
+            productId: p.id || '',
+            productName: p.name || p.title || ''
+          })
+        }).catch(() => {});
+      } catch (_) {}
+    }
+
     function renderStores() {
       const container = document.getElementById('stores');
       const realStores = [];
@@ -414,15 +447,23 @@
         realStores.push(s);
       };
       cloudStores.forEach(cs => {
+        const qs = new URLSearchParams();
+        if (cs.id) qs.set('storeKey', cs.id);
+        if (cs.role) qs.set('role', cs.role);
         pushStore({
+          id: cs.id || '',
           name: cs.name,
           role: cs.role || '',
           category: cs.category || (cs.role === 'vendeur' ? 'Boutique Vendeur' : 'Sélection Affilié'),
           rating: '0.0',
           reviews: 0,
+          visitsCount: Number(cs.visitsCount || 0),
+          clicksCount: Number(cs.clicksCount || 0),
+          salesCount: Number(cs.salesCount || 0),
+          productsCount: Number(cs.productsCount || 0),
           avatar: cs.avatar || '',
           initials: String(cs.name || 'JS').slice(0, 2).toUpperCase(),
-          href: `/affiliate-storefront.html${cs.role ? '?role=' + encodeURIComponent(cs.role) : ''}`
+          href: `/affiliate-storefront.html${qs.toString() ? '?' + qs.toString() : ''}`
         });
       });
       if (!realStores.length) {
@@ -435,6 +476,9 @@
               category: vendorProfile.category || 'Boutique Vendeur',
               rating: '0.0',
               reviews: 0,
+              visitsCount: 0,
+              salesCount: 0,
+              productsCount: 0,
               avatar: vendorProfile.logoUrl || vendorProfile.profilePictureUrl || '',
               initials: vendorProfile.storeName.slice(0, 2).toUpperCase(),
               href: '/affiliate-storefront.html?role=vendeur'
@@ -442,6 +486,15 @@
           }
         } catch (_) {}
       }
+
+      const storeSort = document.getElementById('stores-sort-select')?.value || 'top';
+      realStores.sort((a, b) => {
+        if (storeSort === 'sales') return (b.salesCount - a.salesCount) || (b.visitsCount - a.visitsCount);
+        if (storeSort === 'visits') return (b.visitsCount - a.visitsCount) || (b.salesCount - a.salesCount);
+        const sb = (b.salesCount * 10) + b.visitsCount + b.productsCount;
+        const sa = (a.salesCount * 10) + a.visitsCount + a.productsCount;
+        return sb - sa;
+      });
 
       const storeStat = document.getElementById('showcase-stat-stores');
       if (storeStat) storeStat.textContent = realStores.length > 0 ? `${realStores.length}` : 'Partenaires';
@@ -467,6 +520,10 @@
               <h3 class="font-extrabold text-xs text-slate-900 truncate">${esc(s.name)}</h3>
               <p class="text-[11px] text-slate-500 truncate">${esc(s.category)}</p>
               <p class="text-[11px] font-bold text-amber-500 mt-0.5"><i class="fas fa-star"></i> ${esc(s.rating)} <span class="text-slate-400 font-normal">(${esc(s.reviews)} avis)</span></p>
+              <p class="text-[10px] text-slate-500 mt-0.5 flex items-center gap-2">
+                <span><i class="far fa-eye text-purple-600"></i> ${Number(s.visitsCount || 0)} visites</span>
+                <span><i class="fas fa-fire text-pink-600"></i> ${Number(s.salesCount || 0)} ventes</span>
+              </p>
             </div>
           </div>
           <a href="${esc(s.href)}" class="w-full py-1.5 px-3 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-[11px] text-center transition">
@@ -551,7 +608,7 @@
     function isRealDisplayProduct(p) {
       if (!p) return false;
       const rawName = String(p.name || p.title || '').trim();
-      if (!rawName || rawName === 'Produit...' || rawName === 'Produit recommandé') return false;
+      if (!rawName || /^(produit(\.\.\.| recommand[eé]( sur .*)?)?)$/i.test(rawName)) return false;
       const img = String((Array.isArray(p.images) && p.images[0]) || p.imageUrl || p.image || '');
       const numPrice = parseFloat(String(p.price || p.priceUsd || 0).replace(/[^0-9.]/g, '')) || 0;
       if (img.includes('Produit%20recommand') && numPrice <= 0) return false;
@@ -560,6 +617,8 @@
 
     function renderProducts() {
       const q = (document.getElementById('market-search')?.value || '').trim().toLowerCase();
+      const sortBy = document.getElementById('market-sort-select')?.value || 'category';
+      const numVal = p => parseFloat(String(p?.price || p?.priceUsd || 0).replace(/[^0-9.]/g, '')) || 0;
       const visible = products
         .filter(p => {
           if (!isRealDisplayProduct(p)) return false;
@@ -569,11 +628,27 @@
           return catMatch && textMatch;
         })
         .sort((a, b) => {
+          if (sortBy === 'best-sellers') {
+            return (Number(b.salesCount || 0) - Number(a.salesCount || 0)) || (Number(b.clicks || 0) - Number(a.clicks || 0));
+          }
+          if (sortBy === 'most-visited') {
+            const vb = Number(b.views || 0) + Number(b.clicks || 0);
+            const va = Number(a.views || 0) + Number(a.clicks || 0);
+            return (vb - va) || (Number(b.salesCount || 0) - Number(a.salesCount || 0));
+          }
+          if (sortBy === 'newest') {
+            return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+          }
+          if (sortBy === 'price-asc') return numVal(a) - numVal(b);
+          if (sortBy === 'price-desc') return numVal(b) - numVal(a);
           const catA = JEOAH_CATEGORY_ORDER.indexOf(a.category);
           const catB = JEOAH_CATEGORY_ORDER.indexOf(b.category);
           if (catA !== catB) return (catA === -1 ? 99 : catA) - (catB === -1 ? 99 : catB);
           return String(a.name || '').localeCompare(String(b.name || ''));
         });
+
+      const statProdEl = document.getElementById('showcase-stat-products');
+      if (statProdEl) statProdEl.textContent = visible.length > 0 ? `${visible.length}` : 'Actifs';
 
       const grid = document.getElementById('products-grid');
       if (!visible.length) {
@@ -596,6 +671,8 @@
         const img = (Array.isArray(p.images) && p.images[0]) || p.imageUrl || p.image || '/public/assets/logo.png';
         const hasOffers = Array.isArray(p.offers) && p.offers.length > 0;
         const hasVideo = Boolean(p.videoUrl);
+        const viewsTotal = Number(p.views || 0) + Number(p.clicks || 0);
+        const salesTotal = Number(p.salesCount || 0);
         return `
           <article class="rounded-2xl border border-slate-100 bg-white hover:shadow-lg transition overflow-hidden flex flex-col justify-between group">
             <div>
@@ -618,6 +695,7 @@
                 <p class="text-[11px] font-bold text-amber-500 mt-1">
                   <i class="fas fa-star"></i> ${esc(p.rating || '0.0')} <span class="text-slate-400 font-normal">(${Number(p.reviews || 0)})</span>
                 </p>
+                ${(salesTotal > 0 || viewsTotal > 0) ? `<p class="text-[10px] text-slate-500 mt-0.5">${salesTotal > 0 ? `<span class="text-pink-600 font-bold">🔥 ${salesTotal} vendus</span> ` : ''}<span>👁️ ${viewsTotal} visites</span></p>` : ''}
               </div>
             </div>
             <div class="px-3 pb-3">
@@ -626,7 +704,7 @@
                   Comparer (${p.offers.length}) ›
                 </button>
               ` : hasOffers && p.offers.length === 1 ? `
-                <a href="${esc(p.offers[0].url || p.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] text-center transition shadow-sm">
+                <a href="${esc(p.offers[0].url || p.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="trackShowcaseEvent('product_click', { id: '${esc(p.id)}', name: '${esc(p.name)}', storeId: '${esc(p.storeId || '')}', storeRole: '${esc(p.storeRole || '')}' })" class="block w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] text-center transition shadow-sm">
                   ⚡ Acheter maintenant ›
                 </a>
               ` : `
@@ -842,6 +920,7 @@
     window.openCompareModal = function (prodId) {
       const prod = products.find(item => String(item.id) === String(prodId));
       if (!prod) return;
+      trackShowcaseEvent('product_view', prod);
       const offers = Array.isArray(prod.offers) && prod.offers.length ? prod.offers : [];
       const brandColors = {
         amazon: 'bg-slate-900 text-amber-400',
@@ -867,38 +946,135 @@
         document.body.appendChild(modal);
       }
 
-      const renderOfferCards = (list) => list.map((offer, idx) => `
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide ${getBadgeClass(offer.platform)}">${esc(offer.platform || 'Partenaire')}</span>
-              ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
+      let currentOffersState = offers;
+
+      window.showPlatformModelsInShowcase = function (idx) {
+        const off = currentOffersState[idx];
+        const drawer = document.getElementById('compare-models-drawer');
+        const gridEl = document.getElementById('compare-offers-grid');
+        if (!off || !drawer || !gridEl) return;
+        const models = Array.isArray(off.alternatives) && off.alternatives.length ? off.alternatives : [off];
+        gridEl.classList.add('hidden');
+        drawer.classList.remove('hidden');
+        drawer.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+            <div>
+              <h4 class="text-sm font-black text-slate-900">Modèles disponibles sur ${esc(off.platform)} (${models.length})</h4>
+              <p class="text-[11px] text-slate-500">Comparez les versions ci-dessous sur JEOAH'S puis cliquez uniquement sur celle que vous souhaitez commander.</p>
             </div>
-            <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
-              <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
-            </div>
-            <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(offer.title || prod.name)}</p>
-            <p class="text-sm font-black text-purple-800 mt-1">${esc(offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›')}</p>
+            <button type="button" onclick="document.getElementById('compare-models-drawer').classList.add('hidden'); document.getElementById('compare-offers-grid').classList.remove('hidden');" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">
+              ← Retour aux plateformes
+            </button>
           </div>
-          <a href="${esc(offer.url || '#')}" target="_blank" rel="noopener noreferrer" class="block w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
-            ⚡ Acheter sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
-          </a>
-        </div>
-      `).join('');
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 pt-3">
+            ${models.map((m, mIdx) => `
+              <div class="rounded-2xl border ${mIdx === 0 ? 'border-purple-300 bg-purple-50/30' : 'border-slate-200 bg-white'} p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
+                <div>
+                  <div class="flex items-center justify-between gap-1.5 mb-2">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${getBadgeClass(off.platform)}">${esc(off.platform)}</span>
+                    ${mIdx === 0 ? '<span class="text-[10px] font-extrabold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">Plus proche du modèle</span>' : `<span class="text-[10px] text-slate-400">Modèle #${mIdx + 1}</span>`}
+                  </div>
+                  <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-2 flex items-center justify-center">
+                    <img src="${esc(m.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(m.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
+                  </div>
+                  <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(m.title || prod.name)}</p>
+                  <p class="text-sm font-black text-purple-800 mt-1">${esc(m.price || 'Voir le prix')}</p>
+                </div>
+                <a href="${esc(m.url || off.url || '#')}" target="_blank" rel="noopener noreferrer" onclick="trackShowcaseEvent('product_click', { id: '${esc(prod.id)}', name: '${esc(prod.name)}', storeId: '${esc(prod.storeId || '')}', storeRole: '${esc(prod.storeRole || '')}' })" class="block w-full py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
+                  ⚡ Terminer l'achat ›
+                </a>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      };
+
+      window.askJeoahCompareShowcase = async function (customQ) {
+        const inp = document.getElementById('compare-jeoah-input');
+        const out = document.getElementById('compare-jeoah-answer');
+        const qText = String(customQ || inp?.value || '').trim() || `Aide-moi à choisir entre ces offres pour ${prod.name}`;
+        if (!out) return;
+        out.classList.remove('hidden');
+        out.innerHTML = `<i class="fas fa-spinner fa-spin text-purple-700 mr-1.5"></i> JEOAH analyse les modèles et les différences pour vous...`;
+        const summaryContext = currentOffersState.map(o => `${o.platform}: ${o.priceRange || o.price || 'N/A'} (${o.title || ''}${o.alternatives?.length > 1 ? ` — ${o.alternatives.length} modèles de ${o.priceRange}` : ''})`).join(' | ');
+        try {
+          const res = await fetch('/api/jeoah', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              language: localStorage.getItem('jeoahs-lang') || 'fr',
+              role: 'acheteur',
+              prompt: `Contexte comparateur JEOAH'S pour "${prod.name}": ${summaryContext}. Question acheteur: ${qText}. Réponds concrètement en aidant l'acheteur à comparer les modèles (kit complet vs pièce seule, livraison rapide Amazon vs prix AliExpress/Shein) jusqu'au choix final.`
+            })
+          });
+          const data = await res.json().catch(() => null);
+          out.innerHTML = `<i class="fas fa-robot text-purple-700 mr-1.5"></i> ${esc(data?.reply || 'Comparez le nombre de pièces et le délai de livraison : Amazon livre vite avec garantie, AliExpress propose le meilleur tarif si vous sélectionnez le kit complet dans la liste.')}`;
+        } catch (_) {
+          out.innerHTML = `<i class="fas fa-robot text-purple-700 mr-1.5"></i> Conseil JEOAH : vérifiez si le modèle inclut le lot complet (ou une pièce seule) dans « Voir les modèles », puis choisissez entre rapidité (Amazon) et économie (AliExpress).`;
+        }
+      };
+
+      const renderOfferCards = (list) => {
+        currentOffersState = list;
+        return list.map((offer, idx) => {
+          const altsCount = Array.isArray(offer.alternatives) ? offer.alternatives.length : 0;
+          const displayPrice = offer.priceRange || offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›';
+          const actionHref = offer.optimizedSearchUrl || offer.url || '#';
+          return `
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide ${getBadgeClass(offer.platform)}">${esc(offer.platform || 'Partenaire')}</span>
+                  ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
+                </div>
+                <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
+                  <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
+                </div>
+                <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(offer.title || prod.name)}</p>
+                <p class="text-sm font-black text-purple-800 mt-1">${esc(displayPrice)}</p>
+                ${altsCount > 1 ? `<p class="text-[10px] font-bold text-indigo-700 mt-0.5">${altsCount} modèles trouvés — cliquez pour choisir ici</p>` : ''}
+              </div>
+              <div class="space-y-1.5">
+                ${altsCount > 1 ? `
+                  <button type="button" onclick="showPlatformModelsInShowcase(${idx})" class="block w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs text-center transition shadow-sm">
+                    👀 Voir les ${altsCount} modèles (${esc(offer.platform)}) ›
+                  </button>
+                ` : ''}
+                <a href="${esc(actionHref)}" target="_blank" rel="noopener noreferrer" onclick="trackShowcaseEvent('product_click', { id: '${esc(prod.id)}', name: '${esc(prod.name)}', storeId: '${esc(prod.storeId || '')}', storeRole: '${esc(prod.storeRole || '')}' })" class="block w-full py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
+                  ⚡ Terminer sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
+                </a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
 
       modal.innerHTML = `
-        <div class="bg-slate-50 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-purple-200 p-6 sm:p-7 space-y-5">
+        <div class="bg-slate-50 rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-purple-200 p-6 sm:p-7 space-y-4">
           <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-100 px-3 py-1 rounded-full">Comparateur Multi-Plateformes JEOAH'S</span>
               <h3 id="compare-modal-title" class="text-xl font-black text-slate-900 mt-2">${esc(prod.name)}</h3>
-              <p class="text-xs text-slate-600 mt-1">Comparez toutes les plateformes partenaires au même endroit et choisissez où commander en un clic.</p>
+              <p class="text-xs text-slate-600 mt-1">Comparez les modèles et fourchettes de prix sur JEOAH'S sans quitter le site, avec JEOAH IA pour vous guider jusqu'à l'achat.</p>
             </div>
             <button type="button" onclick="document.getElementById('compare-offers-modal').remove()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
           </div>
           <div id="compare-jeoah-summary" class="rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 p-4 text-xs text-purple-950 font-semibold leading-relaxed">
-            <i class="fas fa-robot text-purple-700 mr-1.5"></i> JEOAH vérifie les prix en direct (API AliExpress &amp; partenaires) pour vous aider à choisir la meilleure offre...
+            <i class="fas fa-robot text-purple-700 mr-1.5"></i> JEOAH vérifie les prix et modèles disponibles en direct (API AliExpress &amp; partenaires)...
           </div>
+          <div class="rounded-2xl bg-white border border-purple-200 p-3.5 space-y-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-extrabold text-purple-800 mr-1"><i class="fas fa-sparkles mr-1"></i>Copilote JEOAH :</span>
+              <button type="button" onclick="askJeoahCompareShowcase('Quelle est la différence entre ces offres et quel modèle choisir ?')" class="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 text-[10px] font-bold">⚖️ Quelle différence entre ces modèles ?</button>
+              <button type="button" onclick="askJeoahCompareShowcase('Lequel offre le meilleur rapport qualité-prix pour commander maintenant ?')" class="px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold">🏆 Meilleur rapport qualité-prix ?</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="compare-jeoah-input" type="text" placeholder="Posez une question à JEOAH avant d'acheter (ex: est-ce le kit complet ?)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs outline-none focus:border-purple-500">
+              <button type="button" onclick="askJeoahCompareShowcase()" class="px-3.5 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold shrink-0">Demander</button>
+            </div>
+            <div id="compare-jeoah-answer" class="hidden rounded-xl bg-purple-50/70 border border-purple-100 p-3 text-xs text-slate-800 leading-relaxed"></div>
+          </div>
+          <div id="compare-models-drawer" class="hidden rounded-2xl bg-white border border-indigo-200 p-4"></div>
           <div id="compare-offers-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             ${renderOfferCards(offers)}
           </div>
@@ -949,33 +1125,54 @@
 
     async function loadProducts() {
       const byId = new Map();
-      DEFAULT_POPULAR_PRODUCTS.forEach(p => byId.set(String(p.id), p));
-      try {
-        const localCentral = JSON.parse(localStorage.getItem('jeoahs_central_products') || '[]').filter(hasActivePlan);
-        localCentral.forEach(p => byId.set(String(p.id), p));
-      } catch (_) {}
-      // Chargement serveur public universel (identique sur jeoahs.com ET jeoahsmarketplace.com)
+      const deletedIds = new Set(JSON.parse(localStorage.getItem('jeoahs_deleted_ids') || '[]').map(String));
+      const deletedNames = new Set(JSON.parse(localStorage.getItem('jeoahs_deleted_names') || '[]').map(s => String(s || '').trim().toLowerCase()).filter(Boolean));
+      const normNm = p => String(p?.name || p?.title || '').trim().toLowerCase();
+      const isDeletedItem = p => {
+        if (!p) return true;
+        if (deletedIds.has(String(p.id))) return true;
+        const nm = normNm(p);
+        return Boolean(nm && deletedNames.has(nm));
+      };
+
+      // Chargement serveur public universel EN PREMIER (synchronise suppressions & stats sur jeoahs.com ET jeoahsmarketplace.com)
       try {
         const centralRes = await fetch('/api/user-sync?scope=central', { cache: 'no-store' });
         const centralJson = await centralRes.json().catch(() => null);
         if (centralJson?.ok) {
+          (centralJson.deletedIds || []).forEach(id => deletedIds.add(String(id)));
+          (centralJson.deletedNames || []).forEach(nm => {
+            const clean = String(nm || '').trim().toLowerCase();
+            if (clean) deletedNames.add(clean);
+          });
           if (Array.isArray(centralJson.stores)) cloudStores = centralJson.stores;
           if (Array.isArray(centralJson.products)) {
-            centralJson.products.filter(hasActivePlan).forEach(p => byId.set(String(p.id), p));
+            centralJson.products.filter(p => hasActivePlan(p) && !isDeletedItem(p)).forEach(p => byId.set(String(p.id), p));
           }
         }
       } catch (_) {}
+
+      // Nettoyer jeoahs_central_products des articles supprimés pour qu'ils ne réapparaissent jamais
+      try {
+        const localCentralRaw = JSON.parse(localStorage.getItem('jeoahs_central_products') || '[]');
+        const cleanedLocal = (Array.isArray(localCentralRaw) ? localCentralRaw : []).filter(p => hasActivePlan(p) && !isDeletedItem(p) && isRealDisplayProduct(p));
+        localStorage.setItem('jeoahs_central_products', JSON.stringify(cleanedLocal));
+        cleanedLocal.forEach(p => { if (!byId.has(String(p.id))) byId.set(String(p.id), p); });
+      } catch (_) {}
+
       try {
         const config = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : null;
         if (config?.apiKey) {
           const app = getApps()[0] || initializeApp(config);
           const snapshot = await getDocs(collection(getFirestore(app), 'artifacts/jeoahs1-max-03326376-49b27/public/data/products'));
-          snapshot.docs.map(item => ({ id: item.id, ...item.data() })).filter(hasActivePlan).forEach(p => byId.set(String(p.id), p));
+          snapshot.docs.map(item => ({ id: item.id, ...item.data() })).filter(p => hasActivePlan(p) && !isDeletedItem(p)).forEach(p => byId.set(String(p.id), p));
         }
       } catch (_) {}
+
       // Dédoublonner par nom de produit (garder toujours la version la plus récente pour éviter 3 cartes identiques)
       const byName = new Map();
       Array.from(byId.values()).forEach(p => {
+        if (isDeletedItem(p) || !isRealDisplayProduct(p)) return;
         const key = String(p.name || p.title || p.id).trim().toLowerCase();
         const prev = byName.get(key);
         if (!prev || String(p.createdAt || '') >= String(prev.createdAt || '')) {
@@ -991,6 +1188,8 @@
     }
 
     document.getElementById('market-search')?.addEventListener('input', renderProducts);
+    document.getElementById('market-sort-select')?.addEventListener('change', renderProducts);
+    document.getElementById('stores-sort-select')?.addEventListener('change', renderStores);
     document.getElementById('header-category-select')?.addEventListener('change', (e) => {
       selectedCategory = e.target.value;
       renderProducts();
