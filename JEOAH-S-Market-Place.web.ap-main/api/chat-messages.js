@@ -38,6 +38,50 @@ function filterContactInfo(text) {
   return { text: clean.trim(), filtered: blocked };
 }
 
+function normalizeStoreName(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+async function resolveVendorContext(db, vendorName, userEmail) {
+  const result = { vendorEmail: '', ownedStoreNames: new Set() };
+  try {
+    const targetStoreNorm = normalizeStoreName(vendorName);
+    const targetEmail = String(userEmail || '').trim().toLowerCase();
+    const snaps = await db.collection('user_sync_by_email').get();
+    snaps.forEach(docSnap => {
+      const d = docSnap.data() || {};
+      const docEmail = String(d.email || docSnap.id || '').trim().toLowerCase();
+      const names = [
+        d.storefront_vendeur?.storeName,
+        d.storefront_affilie?.storeName,
+        d.storefront?.storeName
+      ].filter(Boolean);
+
+      if (targetEmail && docEmail === targetEmail) {
+        names.forEach(n => {
+          const norm = normalizeStoreName(n);
+          if (norm) result.ownedStoreNames.add(norm);
+        });
+      }
+      if (targetStoreNorm && !result.vendorEmail) {
+        for (const n of names) {
+          const norm = normalizeStoreName(n);
+          if (norm && (norm === targetStoreNorm || norm.includes(targetStoreNorm) || targetStoreNorm.includes(norm))) {
+            result.vendorEmail = docEmail;
+            break;
+          }
+        }
+      }
+    });
+  } catch (_) {}
+  return result;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!admin.apps.length) {
@@ -64,14 +108,30 @@ module.exports = async (req, res) => {
       }
 
       if (email) {
-        const snaps = await db.collection('buyer_vendor_chats').orderBy('updatedAt', 'desc').limit(40).get();
+        const extraStores = String(req.query?.stores || '')
+          .split('|')
+          .map(normalizeStoreName)
+          .filter(Boolean);
+        const ctx = await resolveVendorContext(db, '', email);
+        extraStores.forEach(s => ctx.ownedStoreNames.add(s));
+        const emailPrefix = email.split('@')[0];
+
+        const snaps = await db.collection('buyer_vendor_chats').orderBy('updatedAt', 'desc').limit(60).get();
         const rooms = snaps.docs
           .map(d => ({ id: d.id, ...d.data() }))
-          .filter(r =>
-            String(r.buyerEmail || '').toLowerCase() === email ||
-            String(r.vendorEmail || '').toLowerCase() === email ||
-            String(r.vendorName || '').toLowerCase().includes(email.split('@')[0])
-          );
+          .filter(r => {
+            const bEmail = String(r.buyerEmail || '').trim().toLowerCase();
+            const vEmail = String(r.vendorEmail || '').trim().toLowerCase();
+            if (bEmail === email || vEmail === email) return true;
+            const rStoreNorm = normalizeStoreName(r.vendorName);
+            if (rStoreNorm) {
+              for (const owned of ctx.ownedStoreNames) {
+                if (owned === rStoreNorm || owned.includes(rStoreNorm) || rStoreNorm.includes(owned)) return true;
+              }
+              if (emailPrefix && emailPrefix.length >= 3 && rStoreNorm.includes(emailPrefix)) return true;
+            }
+            return false;
+          });
         return res.status(200).json({ ok: true, rooms });
       }
 
@@ -159,12 +219,27 @@ module.exports = async (req, res) => {
         createdAt: new Date().toISOString()
       };
 
+      let resolvedVendorEmail = String(body.vendorEmail || roomData.vendorEmail || '').trim().toLowerCase();
+      const targetVendorName = body.vendorName || roomData.vendorName || 'Boutique Vendeur';
+      if (!resolvedVendorEmail && targetVendorName) {
+        const ctx = await resolveVendorContext(db, targetVendorName, '');
+        if (ctx.vendorEmail) resolvedVendorEmail = ctx.vendorEmail;
+      }
+      if (!resolvedVendorEmail && msg.senderRole === 'vendeur' && msg.senderEmail) {
+        resolvedVendorEmail = msg.senderEmail;
+      }
+      const resolvedBuyerEmail =
+        roomData.buyerEmail ||
+        (msg.senderRole === 'acheteur' ? (body.buyerEmail || msg.senderEmail) : (body.buyerEmail || ''));
+
       await roomRef.set({
-        vendorName: body.vendorName || roomData.vendorName || 'Boutique Vendeur',
-        vendorEmail: body.vendorEmail || roomData.vendorEmail || '',
-        buyerEmail: body.buyerEmail || roomData.buyerEmail || (msg.senderRole === 'acheteur' ? msg.senderEmail : ''),
+        vendorName: targetVendorName,
+        vendorEmail: resolvedVendorEmail,
+        buyerEmail: String(resolvedBuyerEmail || '').trim().toLowerCase(),
+        buyerName: roomData.buyerName || (msg.senderRole === 'acheteur' ? msg.senderName : (body.buyerName || '')),
         productName: msg.productName || roomData.productName || '',
         lastMessage: msg.text || `Devis livraison : $${Number(msg.shippingUsd || 0).toFixed(2)}`,
+        lastSenderRole: msg.senderRole,
         updatedAt: msg.createdAt
       }, { merge: true });
 

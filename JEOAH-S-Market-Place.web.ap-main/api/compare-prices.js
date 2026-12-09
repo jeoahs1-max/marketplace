@@ -53,13 +53,16 @@ function buildLocalFallbackQueries(productName) {
   return [...new Set(queries.map(q => q.trim()).filter(q => q.length >= 3))].slice(0, 4);
 }
 
-// Analyse visuelle + sémantique JEOAH (image du produit + titre) pour trouver des produits similaires même d'une autre marque
+// Analyse visuelle + nom + marque par JEOAH (image du produit + titre + marque) pour trouver le MÊME produit (ou même type exact d'objet si autre marque)
 async function extractVisualSearchPlan(productName, productImage) {
   const isGenericTitle = /^(produit recommand|offre |sélection )/i.test(String(productName || '').trim());
   const effectiveTitle = isGenericTitle ? '' : String(productName || '').trim();
   const fallback = {
+    detectedProductTitle: effectiveTitle || '',
+    brand: '',
     queries: effectiveTitle ? buildLocalFallbackQueries(effectiveTitle) : [],
     coreKeywords: [],
+    mustMatchAny: [],
     excludeWords: [],
     usedVision: false
   };
@@ -74,19 +77,19 @@ async function extractVisualSearchPlan(productName, productImage) {
   const userContent = [
     {
       type: 'text',
-      text: `Produit à retrouver sur d'autres sites e-commerce (AliExpress, Amazon, eBay, Shein), MÊME SI LA MARQUE EST DIFFÉRENTE.\n${effectiveTitle ? `Titre : "${effectiveTitle.slice(0, 220)}"` : "Aucun titre précis fourni : identifie EXACTEMENT le produit principal visible sur l'image (type d'objet, usage, matière, ensemble)."}\nRéponds STRICTEMENT en JSON valide (sans markdown) avec :\n{\n  "queries": ["requête anglaise courte 2-4 mots très précise SANS marque", "requête visuelle 2-4 mots décrivant l'objet exact visible sur l'image", "requête anglaise simple 2-3 mots catégorie produit"],\n  "coreKeywords": ["2 à 4 mots clés indispensables du vrai produit en anglais"],\n  "excludeWords": ["mots d'accessoires ou objets hors-sujet à éviter, ex: case, bag, cover, lamp, sharpener, cable"]\n}`
+      text: `Analyse conjointement l'IMAGE, le NOM et la MARQUE de ce produit pour retrouver le MÊME produit (même marque si disponible, sinon le MÊME type exact de produit d'une autre marque — JAMAIS un objet d'un autre usage !) sur AliExpress, Amazon, eBay et Shein.\n${effectiveTitle ? `Titre connu : "${effectiveTitle.slice(0, 220)}"` : "Le titre actuel est manquant/générique : regarde attentivement l'IMAGE pour identifier l'objet exact (usage précis, nombre de pièces, forme, marque éventuelle visible sur la photo)."}\nRéponds STRICTEMENT en JSON valide (sans markdown) :\n{\n  "detectedProductTitle": "Titre clair et précis du produit en français (ex: Kit d'outils de massage en bois Maderothérapie)",\n  "brand": "Nom de la marque si connue ou visible sur l'image, sinon vide",\n  "queries": [\n    "requête 1 en anglais : MARQUE + type exact du produit (ou type très précis 3-4 mots si pas de marque)",\n    "requête 2 en anglais SANS marque : type exact et usage de l'objet vu sur l'image (3-4 mots, ex: wood therapy massage tools)",\n    "requête 3 en anglais SANS marque : synonyme e-commerce exact du produit (2-3 mots, ex: wooden body massager kit)"\n  ],\n  "mustMatchAny": ["3 à 6 mots-clés anglais/français OBLIGATOIRES désignant la fonction/nature exacte du produit (ex: massage, massager, therapy, maderotherapy, roller, lymphatic) — NE METS JAMAIS un matériau seul comme 'wood' ou une couleur seule !"],\n  "coreKeywords": ["3 à 5 mots clés descriptifs importants en anglais"],\n  "excludeWords": ["5 à 8 objets/accessoires hors-sujet qui partagent un mot trompeur, ex: sharpener, eyebrow, pencil, case, bag, cover, lamp, sticker"]\n}`
     }
   ];
   if (hasImage) {
     userContent.push({
       type: 'image_url',
-      image_url: { url: productImage, detail: isGenericTitle ? 'high' : 'low' }
+      image_url: { url: productImage, detail: 'high' }
     });
   }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 6500);
     const resp = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       signal: controller.signal,
@@ -96,12 +99,12 @@ async function extractVisualSearchPlan(productName, productImage) {
       },
       body: JSON.stringify({
         model: 'gpt-4o-mini',
-        max_completion_tokens: 220,
+        max_completion_tokens: 300,
         response_format: { type: 'json_object' },
         messages: [
           {
             role: 'system',
-            content: 'Tu es un expert en recherche e-commerce et recherche par image similaire. Génère des requêtes anglaises courtes (2 à 4 mots max), sans nom de marque, qui trouvent le même type de produit sur AliExpress, eBay, Amazon et Shein.'
+            content: 'Tu es JEOAH, moteur expert de reconnaissance produit par image, nom et marque. Tu ne confonds JAMAIS deux produits différents qui ont seulement la même matière (ex: ne confonds jamais un kit de massage en bois avec un taille-crayon en bois !). Tes mustMatchAny garantissent que seul le vrai type de produit est retenu.'
           },
           { role: 'user', content: userContent }
         ]
@@ -116,8 +119,11 @@ async function extractVisualSearchPlan(productName, productImage) {
       : [];
     const mergedQueries = [...new Set([...aiQueries, ...fallback.queries])].slice(0, 5);
     return {
+      detectedProductTitle: String(parsed?.detectedProductTitle || effectiveTitle || '').trim(),
+      brand: String(parsed?.brand || '').trim(),
       queries: mergedQueries.length ? mergedQueries : fallback.queries,
       coreKeywords: Array.isArray(parsed?.coreKeywords) ? parsed.coreKeywords.map(w => String(w || '').toLowerCase().trim()).filter(Boolean) : [],
+      mustMatchAny: Array.isArray(parsed?.mustMatchAny) ? parsed.mustMatchAny.map(w => String(w || '').toLowerCase().trim()).filter(w => w.length >= 3) : [],
       excludeWords: Array.isArray(parsed?.excludeWords) ? parsed.excludeWords.map(w => String(w || '').toLowerCase().trim()).filter(Boolean) : [],
       usedVision: hasImage
     };
@@ -126,28 +132,61 @@ async function extractVisualSearchPlan(productName, productImage) {
   }
 }
 
-function scoreCandidateRelevance(candidateTitle, sourceTitle, plan) {
-  const titleLow = String(candidateTitle || '').toLowerCase();
-  const srcLow = String(sourceTitle || '').toLowerCase();
-  let score = 0;
+function matchesRequiredProductType(candidateTitle, plan) {
+  const titleLow = String(candidateTitle || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!titleLow) return false;
 
-  // Pénaliser fortement les accessoires hors-sujet (ex: sac de rangement, étui, lampe de travail) si le produit source n'en est pas un
+  // Vérifier d'abord les mots exclus hors-sujet
   const allExcludes = [...new Set([...ACCESSORY_WORDS, ...(plan?.excludeWords || [])])];
   for (const ex of allExcludes) {
-    if (ex && ex.length >= 3 && titleLow.includes(ex) && !srcLow.includes(ex)) {
-      score -= 8;
+    const cleanEx = String(ex || '').toLowerCase().trim();
+    if (cleanEx && cleanEx.length >= 4 && titleLow.includes(cleanEx)) {
+      return false;
     }
   }
 
-  // Bonus pour chaque mot-clé central présent
-  const core = (plan?.coreKeywords || []).length
-    ? plan.coreKeywords
+  const must = Array.isArray(plan?.mustMatchAny) ? plan.mustMatchAny : [];
+  if (!must.length) return true;
+
+  return must.some(term => {
+    const clean = String(term || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    if (!clean || clean.length < 3) return false;
+    if (titleLow.includes(clean)) return true;
+    // Autoriser racine de 5+ lettres (ex: massag -> massage / massager)
+    if (clean.length >= 6 && titleLow.includes(clean.slice(0, 5))) return true;
+    return false;
+  });
+}
+
+function scoreCandidateRelevance(candidateTitle, sourceTitle, plan) {
+  if (!matchesRequiredProductType(candidateTitle, plan)) {
+    return -100;
+  }
+  const titleLow = String(candidateTitle || '').toLowerCase();
+  const srcLow = String(sourceTitle || '').toLowerCase();
+  let score = 5;
+
+  // Bonus fort si même marque détectée
+  const brandLow = String(plan?.brand || '').toLowerCase().trim();
+  if (brandLow && brandLow.length >= 3 && titleLow.includes(brandLow)) {
+    score += 10;
+  }
+
+  // Pénaliser fortement les accessoires hors-sujet
+  const allExcludes = [...new Set([...ACCESSORY_WORDS, ...(plan?.excludeWords || [])])];
+  for (const ex of allExcludes) {
+    if (ex && ex.length >= 3 && titleLow.includes(ex) && !srcLow.includes(ex)) {
+      score -= 15;
+    }
+  }
+
+  // Bonus pour chaque mot-clé central ou obligatoire présent
+  const core = [...new Set([...(plan?.mustMatchAny || []), ...(plan?.coreKeywords || [])])];
+  const fallbackCore = core.length
+    ? core
     : buildLocalFallbackQueries(sourceTitle).join(' ').toLowerCase().split(/\s+/).filter(w => w.length >= 3);
-  const seen = new Set();
-  for (const kw of core) {
-    if (!kw || seen.has(kw)) continue;
-    seen.add(kw);
-    if (titleLow.includes(kw)) score += 4;
+  for (const kw of fallbackCore) {
+    if (kw && titleLow.includes(kw)) score += 4;
   }
   return score;
 }
@@ -226,12 +265,11 @@ async function queryAliExpressLive(plan, sourceTitle, trackingId = 'default', de
             score: scoreCandidateRelevance(title, sourceTitle, plan) + (imageUrl ? 1 : 0) + (priceNum > 0 ? 1 : 0)
           };
         })
-        .filter(c => c.priceNum > 0 && c.imageUrl)
+        .filter(c => c.priceNum > 0 && c.imageUrl && c.score > 0)
         .sort((a, b) => b.score - a.score);
 
       collected = collected.concat(scored);
-      // Si on a déjà un bon match pertinent (pas un accessoire hors sujet), on s'arrête vite !
-      if (scored.length && scored[0].score >= 3) break;
+      if (scored.length && scored[0].score >= 8) break;
     }
   }
 
@@ -328,7 +366,7 @@ async function queryEbayLive(plan, sourceTitle, ebayCampaignId = '', debug = {})
           score: scoreCandidateRelevance(title, sourceTitle, plan) + (imageUrl ? 1 : 0) + (priceNum > 0 ? 1 : 0)
         };
       })
-      .filter(c => c.priceNum > 0)
+      .filter(c => c.priceNum > 0 && c.score > 0)
       .sort((a, b) => b.score - a.score);
 
     if (ranked.length) {
@@ -445,7 +483,7 @@ async function queryAmazonLive(plan, sourceTitle, partnerTag = '', debug = {}) {
               score: scoreCandidateRelevance(title, sourceTitle, plan) + (imageUrl ? 1 : 0) + (priceNum > 0 ? 1 : 0)
             };
           })
-          .filter(c => c.priceNum > 0 || c.imageUrl)
+          .filter(c => (c.priceNum > 0 || c.imageUrl) && c.score > 0)
           .sort((a, b) => b.score - a.score);
 
         if (ranked.length) {
@@ -505,33 +543,54 @@ module.exports = async (req, res) => {
     const enrichedOffers = Array.isArray(offers) ? offers.map(o => ({ ...o })) : [];
     const debug = {};
 
-    // 0. Plan de recherche visuelle + sémantique JEOAH (image + titre, sans bloquer sur la marque)
+    // 0. Plan de recherche visuelle + nom + marque JEOAH
     const searchPlan = productName || productImage
       ? await extractVisualSearchPlan(productName, productImage)
-      : { queries: [], coreKeywords: [], excludeWords: [], usedVision: false };
-    const optimizedQuery = searchPlan.queries[0] || String(productName || '').split(/\s+/).slice(0, 4).join(' ');
+      : { detectedProductTitle: '', brand: '', queries: [], coreKeywords: [], mustMatchAny: [], excludeWords: [], usedVision: false };
+    const effectiveDisplayTitle = searchPlan.detectedProductTitle || productName;
+    const optimizedQuery = searchPlan.queries[0] || String(effectiveDisplayTitle || '').split(/\s+/).slice(0, 4).join(' ');
     debug.queriesTried = searchPlan.queries;
+    debug.mustMatchAny = searchPlan.mustMatchAny;
     debug.usedVision = searchPlan.usedVision;
 
-    // 1. Interroger en parallèle AliExpress, eBay et Amazon avec les requêtes visuelles optimisées
-    const aliIdx = enrichedOffers.findIndex(o => String(o.platform || '').toLowerCase().includes('aliexpress'));
-    const aliHasNumPrice = aliIdx >= 0 && (parseFloat(String(enrichedOffers[aliIdx].price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
+    // Vérifier si une offre secondaire existante est hors-sujet par rapport à l'image (ex: ancien taille-crayon enregistré sur un kit de massage)
+    const isExistingOfferValid = (off, idx) => {
+      if (idx === 0) return true;
+      const hasPrice = (parseFloat(String(off?.price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
+      if (!hasPrice) return false;
+      if (searchPlan.mustMatchAny?.length && off?.title) {
+        return matchesRequiredProductType(off.title, searchPlan);
+      }
+      if (/^(produit recommand|offre )/i.test(String(off?.title || '').trim()) && searchPlan.usedVision) {
+        return false;
+      }
+      return true;
+    };
 
-    const ebayIdx = enrichedOffers.findIndex(o => String(o.platform || '').toLowerCase().includes('ebay'));
-    const ebayHasNumPrice = ebayIdx >= 0 && (parseFloat(String(enrichedOffers[ebayIdx].price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
+    // Si l'offre principale avait un titre générique ("Produit recommandé sur Amazon") et que Vision IA a reconnu le vrai produit, corriger son titre d'affichage
+    if (enrichedOffers[0] && /^(produit recommand|offre )/i.test(String(enrichedOffers[0].title || productName || '').trim()) && searchPlan.detectedProductTitle) {
+      enrichedOffers[0].title = searchPlan.detectedProductTitle;
+    }
 
-    const amzIdx = enrichedOffers.findIndex(o => String(o.platform || '').toLowerCase().includes('amazon'));
-    const amzHasNumPrice = amzIdx >= 0 && (parseFloat(String(enrichedOffers[amzIdx].price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
+    // 1. Interroger en parallèle AliExpress, eBay et Amazon avec les requêtes visuelles + nom + marque
+    const aliIdx = enrichedOffers.findIndex((o, i) => i > 0 && String(o.platform || '').toLowerCase().includes('aliexpress'));
+    const aliValid = aliIdx >= 0 && isExistingOfferValid(enrichedOffers[aliIdx], aliIdx);
+
+    const ebayIdx = enrichedOffers.findIndex((o, i) => i > 0 && String(o.platform || '').toLowerCase().includes('ebay'));
+    const ebayValid = ebayIdx >= 0 && isExistingOfferValid(enrichedOffers[ebayIdx], ebayIdx);
+
+    const amzIdx = enrichedOffers.findIndex((o, i) => i > 0 && String(o.platform || '').toLowerCase().includes('amazon'));
+    const amzValid = amzIdx >= 0 && isExistingOfferValid(enrichedOffers[amzIdx], amzIdx);
 
     const [aliLive, ebayLive, amazonLive] = await Promise.all([
-      (aliIdx >= 0 && !aliHasNumPrice && searchPlan.queries.length)
-        ? queryAliExpressLive(searchPlan, productName, aliexpressTrackingId, debug).catch(e => { debug.aliError = e.message; return null; })
+      (aliIdx >= 0 && !aliValid && searchPlan.queries.length)
+        ? queryAliExpressLive(searchPlan, effectiveDisplayTitle, aliexpressTrackingId, debug).catch(e => { debug.aliError = e.message; return null; })
         : Promise.resolve(null),
-      (ebayIdx >= 0 && !ebayHasNumPrice && searchPlan.queries.length)
-        ? queryEbayLive(searchPlan, productName, ebayCampaignId, debug).catch(e => { debug.ebayError = e.message; return null; })
+      (ebayIdx >= 0 && !ebayValid && searchPlan.queries.length)
+        ? queryEbayLive(searchPlan, effectiveDisplayTitle, ebayCampaignId, debug).catch(e => { debug.ebayError = e.message; return null; })
         : Promise.resolve(null),
-      (amzIdx >= 0 && !amzHasNumPrice && searchPlan.queries.length)
-        ? queryAmazonLive(searchPlan, productName, amazonPartnerTag, debug).catch(e => { debug.amzError = e.message; return null; })
+      (amzIdx >= 0 && !amzValid && searchPlan.queries.length)
+        ? queryAmazonLive(searchPlan, effectiveDisplayTitle, amazonPartnerTag, debug).catch(e => { debug.amzError = e.message; return null; })
         : Promise.resolve(null)
     ]);
 
@@ -590,10 +649,12 @@ module.exports = async (req, res) => {
       });
     }
 
-    const summary = buildJeoahBuyerSummary(productName, enrichedOffers);
+    const summary = buildJeoahBuyerSummary(effectiveDisplayTitle, enrichedOffers);
     return res.status(200).json({
       ok: true,
       offers: enrichedOffers,
+      detectedProductTitle: searchPlan.detectedProductTitle || '',
+      detectedBrand: searchPlan.brand || '',
       optimizedQuery,
       usedVision: searchPlan.usedVision,
       aliLiveMatched: Boolean(aliLive?.price),

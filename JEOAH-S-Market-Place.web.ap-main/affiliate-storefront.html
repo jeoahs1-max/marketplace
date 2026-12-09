@@ -595,21 +595,87 @@
             `;
         };
 
+        const JEOAH_STORE_CATEGORY_ORDER = [
+            'Beauté & Soins',
+            'Santé & Bien-être',
+            'Mode & Accessoires',
+            'Maison & Décoration',
+            'Électronique',
+            'Téléphones & Tablettes',
+            'Mère & Enfant',
+            'Sports & Loisirs',
+            'Alimentation & Boissons',
+            'Autres catégories'
+        ];
+
+        function classifyProductByJeoah(p) {
+            const existing = String(p?.category || '').trim();
+            const validOfficial = JEOAH_STORE_CATEGORY_ORDER.find(c => existing && c.toLowerCase() === existing.toLowerCase());
+            if (validOfficial && validOfficial !== 'Autres catégories') return validOfficial;
+
+            const offerTitles = Array.isArray(p?.offers) ? p.offers.map(o => o?.title || '').join(' ') : '';
+            const text = `${p?.name || ''} ${p?.title || ''} ${p?.slogan || ''} ${p?.hook || ''} ${p?.description || ''} ${offerTitles}`
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+
+            if (/\b(massage|massager|maderotherap|wood therap|renpho|pistolet de massage|lymphatic|muscle|relax|therap|sante|health|wellness|bien-etre|douleur|medical|posture|vitamin)\b/.test(text)) return 'Santé & Bien-être';
+            if (/\b(levre|lip|lipstick|lip liner|gloss|rouge a levres|crayon a levres|maquillage|makeup|cosmetic|beaute|beauty|skincare|serum|creme|cream|tondeuse|clipper|trimmer|shaver|rasoir|cheveux|hair|barbe|beard|parfum|fragrance|ongle|nail|sourcil|eyebrow|cil|eyelash|savon|soap|huile|visage|face|corps)\b/.test(text)) return 'Beauté & Soins';
+            if (/\b(power bank|powerbank|batterie externe|anker|chargeur|charger|iphone|samsung|galaxy|smartphone|telephone|phone|tablette|tablet|ipad|magsafe|coque telephone)\b/.test(text)) return 'Téléphones & Tablettes';
+            if (/\b(casque|ecouteur|headphone|earbud|airpod|oneodio|speaker|enceinte|audio|studio|hi-fi|micro|camera|webcam|laptop|ordinateur|pc|bluetooth|electronique|electronic|projecteur|gaming|usb|clavier|souris)\b/.test(text)) return 'Électronique';
+            if (/\b(rideau|curtain|drap|bedding|friteuse|air fryer|gourmia|four|oven|breville|assiette|plate|dinnerware|gather|vaisselle|cuisine|kitchen|maison|home|decor|decoration|lampe|meuble|tapis|blender|mixeur|aspirateur)\b/.test(text)) return 'Maison & Décoration';
+            if (/\b(bijou|bijoux|jewelry|montre|watch|collier|necklace|bracelet|bague|ring|earring|boucle|robe|dress|t-shirt|shirt|chemise|pantalon|jean|vetement|chaussure|shoe|sneaker|sandale|sac a main|handbag|lunette|sunglass|mode|fashion)\b/.test(text)) return 'Mode & Accessoires';
+            if (/\b(bebe|baby|enfant|kid|jouet|toy|maternite|poussette|couche)\b/.test(text)) return 'Mère & Enfant';
+            if (/\b(sport|fitness|yoga|gym|velo|bike|camping|football|running|haltere|musculation)\b/.test(text)) return 'Sports & Loisirs';
+            if (/\b(aliment|boisson|cafe|coffee|the|tea|chocolat|epice|snack|nourriture)\b/.test(text)) return 'Alimentation & Boissons';
+            return 'Autres catégories';
+        }
+
+        function renderStoreCategoryPills() {
+            const pillsBox = document.getElementById('storefront-category-pills');
+            if (!pillsBox) return;
+            const counts = new Map();
+            storeProducts.forEach(p => {
+                p.category = classifyProductByJeoah(p);
+                counts.set(p.category, (counts.get(p.category) || 0) + 1);
+            });
+            const presentCats = JEOAH_STORE_CATEGORY_ORDER.filter(c => counts.has(c));
+            if (activeCategory !== 'all' && !counts.has(activeCategory)) activeCategory = 'all';
+
+            const allBtn = `<button type="button" data-cat="all" onclick="setCategory('all')" class="cat-pill px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${activeCategory === 'all' ? 'bg-purple-100 text-purple-800 border border-purple-300 shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}">Tous (${storeProducts.length})</button>`;
+            const catBtns = presentCats.map(c => {
+                const isAct = activeCategory === c;
+                return `<button type="button" data-cat="${esc(c)}" onclick="setCategory('${esc(c)}')" class="cat-pill px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${isAct ? 'bg-purple-100 text-purple-800 border border-purple-300 shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'}">${esc(c)} (${counts.get(c)})</button>`;
+            }).join('');
+            pillsBox.innerHTML = allBtn + catBtns;
+        }
+
         function renderProductGrids() {
             const featuredContainer = document.getElementById('featured-products-grid');
             const allContainer = document.getElementById('all-products-grid');
 
+            storeProducts.forEach(p => { p.category = classifyProductByJeoah(p); });
+            renderStoreCategoryPills();
+
             const filteredByCategory = activeCategory === 'all'
                 ? storeProducts
-                : storeProducts.filter(p => String(p.category || '').toLowerCase().includes(activeCategory.toLowerCase()));
+                : storeProducts.filter(p => String(p.category || '').toLowerCase() === activeCategory.toLowerCase());
             let filtered = searchTerm
                 ? filteredByCategory.filter(p => `${p.name || ''} ${p.slogan || ''} ${p.category || ''} ${p.description || ''}`.toLowerCase().includes(searchTerm))
                 : [...filteredByCategory];
 
             if (sortMode === 'price-asc') {
-                filtered.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+                filtered.sort((a, b) => (parseFloat(String(a.price || 0).replace(/[^0-9.]/g, '')) || 0) - (parseFloat(String(b.price || 0).replace(/[^0-9.]/g, '')) || 0));
             } else if (sortMode === 'price-desc') {
-                filtered.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+                filtered.sort((a, b) => (parseFloat(String(b.price || 0).replace(/[^0-9.]/g, '')) || 0) - (parseFloat(String(a.price || 0).replace(/[^0-9.]/g, '')) || 0));
+            } else {
+                // Classement intelligent JEOAH : grouper les produits d'une même catégorie ensemble (ex: tous les rouges à lèvres ensemble)
+                filtered.sort((a, b) => {
+                    const ca = JEOAH_STORE_CATEGORY_ORDER.indexOf(a.category);
+                    const cb = JEOAH_STORE_CATEGORY_ORDER.indexOf(b.category);
+                    if (ca !== cb) return (ca === -1 ? 99 : ca) - (cb === -1 ? 99 : cb);
+                    return String(a.name || '').localeCompare(String(b.name || ''));
+                });
             }
 
             const renderCard = (p, showBadge = false) => {
@@ -646,6 +712,7 @@
                                 </div>
                             ` : ''}
                             <div class="pt-2.5 px-1">
+                                <span class="inline-block mb-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[9px] font-extrabold">${esc(p.category || 'JEOAH\'S')}</span>
                                 <h3 class="font-bold text-slate-900 text-xs sm:text-sm line-clamp-1">${esc(p.name || 'Produit')}</h3>
                                 ${p.slogan ? `<p class="text-[11px] text-purple-700 font-semibold line-clamp-1 mt-0.5">${esc(p.slogan)}</p>` : ''}
                                 <p class="text-sm sm:text-base font-black text-slate-900 mt-1">${esc(displayPrice)}</p>
@@ -754,7 +821,7 @@
                     <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
                         <div>
                             <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider text-purple-700 bg-purple-100 px-3 py-1 rounded-full">Comparateur Multi-Plateformes JEOAH'S</span>
-                            <h3 class="text-xl font-black text-slate-900 mt-2">${esc(prod.name)}</h3>
+                            <h3 id="store-compare-modal-title" class="text-xl font-black text-slate-900 mt-2">${esc(prod.name)}</h3>
                             <p class="text-xs text-slate-600 mt-1">Comparez toutes les offres en parallèle et finalisez votre commande directement sur la plateforme choisie.</p>
                         </div>
                         <button type="button" onclick="document.getElementById('store-compare-modal').remove()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
@@ -775,6 +842,13 @@
                 .then(d => {
                     const sumEl = document.getElementById('store-compare-jeoah-summary');
                     const gridEl = document.getElementById('store-compare-offers-grid');
+                    const titleEl = document.getElementById('store-compare-modal-title');
+                    if (d?.detectedProductTitle && /^(produit recommand|offre )/i.test(String(prod.name || '').trim())) {
+                        prod.name = d.detectedProductTitle;
+                        prod.category = classifyProductByJeoah(prod);
+                        if (titleEl) titleEl.textContent = d.detectedProductTitle;
+                        renderProductGrids();
+                    }
                     if (d?.ok && Array.isArray(d.offers) && gridEl) {
                         gridEl.innerHTML = renderStoreOfferCards(d.offers);
                     }
@@ -1119,8 +1193,8 @@
                 <a href="/showcase.html" class="hidden sm:flex items-center gap-1.5 hover:text-purple-700 transition">
                     <i class="fas fa-th-large text-purple-700"></i> Vitrine Centrale
                 </a>
-                <a href="/contact.html" class="hidden lg:flex items-center gap-1.5 hover:text-purple-700 transition">
-                    <i class="far fa-comment-dots text-purple-700"></i> Messages
+                <a href="/messages.html" class="flex items-center gap-1.5 hover:text-purple-700 transition" title="Messages Acheteur–Vendeur">
+                    <i class="far fa-comment-dots text-purple-700"></i> <span class="hidden lg:inline">Messages</span>
                 </a>
                 <a href="#all-products-section" class="relative flex items-center gap-1.5 hover:text-purple-700 transition">
                     <i class="far fa-bell text-purple-700 text-sm"></i>
@@ -1308,20 +1382,10 @@
                     <h2 class="text-lg font-extrabold text-slate-900 mb-3">Tous les produits</h2>
 
                     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-                        <!-- Pilules de catégories -->
-                        <div class="flex flex-wrap gap-2">
+                        <!-- Pilules de catégories générées automatiquement par JEOAH -->
+                        <div id="storefront-category-pills" class="flex flex-wrap gap-2">
                             <button type="button" data-cat="all" onclick="setCategory('all')"
                                 class="cat-pill px-4 py-1.5 rounded-xl text-xs font-bold bg-purple-100 text-purple-800 border border-purple-300 shadow-sm">Tous</button>
-                            <button type="button" data-cat="visage" onclick="setCategory('visage')"
-                                class="cat-pill px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Soins du visage</button>
-                            <button type="button" data-cat="corps" onclick="setCategory('corps')"
-                                class="cat-pill px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Soins du corps</button>
-                            <button type="button" data-cat="huiles" onclick="setCategory('huiles')"
-                                class="cat-pill px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Huiles</button>
-                            <button type="button" data-cat="savons" onclick="setCategory('savons')"
-                                class="cat-pill px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Savons</button>
-                            <button type="button" data-cat="autres" onclick="setCategory('autres')"
-                                class="cat-pill px-4 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Autres</button>
                         </div>
 
                         <!-- Trier par -->

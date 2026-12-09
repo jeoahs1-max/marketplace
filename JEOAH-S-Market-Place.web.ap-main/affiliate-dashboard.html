@@ -463,12 +463,30 @@
             });
             const trendAdvice = buildJeoahTrendAdvice(productName, productPrice, sourcePlatform, comparisonPrograms);
 
+            function classifyAffiliateCategoryByJeoah(nameStr, descStr, hookStr) {
+                const text = `${nameStr || ''} ${descStr || ''} ${hookStr || ''}`
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '');
+                if (/\b(massage|massager|maderotherap|wood therap|renpho|pistolet de massage|lymphatic|muscle|relax|therap|sante|health|wellness|bien-etre|douleur|medical|posture|vitamin)\b/.test(text)) return 'Santé & Bien-être';
+                if (/\b(levre|lip|lipstick|lip liner|gloss|rouge a levres|crayon a levres|maquillage|makeup|cosmetic|beaute|beauty|skincare|serum|creme|cream|tondeuse|clipper|trimmer|shaver|rasoir|cheveux|hair|barbe|beard|parfum|fragrance|ongle|nail|sourcil|eyebrow|cil|eyelash|savon|soap|huile|visage|face|corps)\b/.test(text)) return 'Beauté & Soins';
+                if (/\b(power bank|powerbank|batterie externe|anker|chargeur|charger|iphone|samsung|galaxy|smartphone|telephone|phone|tablette|tablet|ipad|magsafe|coque telephone)\b/.test(text)) return 'Téléphones & Tablettes';
+                if (/\b(casque|ecouteur|headphone|earbud|airpod|oneodio|speaker|enceinte|audio|studio|hi-fi|micro|camera|webcam|laptop|ordinateur|pc|bluetooth|electronique|electronic|projecteur|gaming|usb|clavier|souris)\b/.test(text)) return 'Électronique';
+                if (/\b(rideau|curtain|drap|bedding|friteuse|air fryer|gourmia|four|oven|breville|assiette|plate|dinnerware|gather|vaisselle|cuisine|kitchen|maison|home|decor|decoration|lampe|meuble|tapis|blender|mixeur|aspirateur)\b/.test(text)) return 'Maison & Décoration';
+                if (/\b(bijou|bijoux|jewelry|montre|watch|collier|necklace|bracelet|bague|ring|earring|boucle|robe|dress|t-shirt|shirt|chemise|pantalon|jean|vetement|chaussure|shoe|sneaker|sandale|sac a main|handbag|lunette|sunglass|mode|fashion)\b/.test(text)) return 'Mode & Accessoires';
+                if (/\b(bebe|baby|enfant|kid|jouet|toy|maternite|poussette|couche)\b/.test(text)) return 'Mère & Enfant';
+                if (/\b(sport|fitness|yoga|gym|velo|bike|camping|football|running|haltere|musculation)\b/.test(text)) return 'Sports & Loisirs';
+                if (/\b(aliment|boisson|cafe|coffee|the|tea|chocolat|epice|snack|nourriture)\b/.test(text)) return 'Alimentation & Boissons';
+                return 'Autres catégories';
+            }
+
             pendingGeneratedProduct = {
                 id: productId,
                 affiliateId: userId || 'local',
                 ownerId: userId || 'local',
                 ownerRole: 'affilie',
                 productType: 'affiliate',
+                category: classifyAffiliateCategoryByJeoah(productName, productDescription, productHook),
                 name: productName,
                 hook: productHook,
                 description: productDescription,
@@ -579,6 +597,12 @@
                         if (!cmpData?.ok || !Array.isArray(cmpData.offers) || !pendingGeneratedProduct) {
                             if (liveStatus) liveStatus.textContent = '💡 Aucune correspondance API automatique supplémentaire — cochez une plateforme uniquement si vous avez vérifié le produit.';
                             return;
+                        }
+                        if (cmpData.detectedProductTitle && /^(produit recommand|offre )/i.test(String(pendingGeneratedProduct.name || '').trim())) {
+                            pendingGeneratedProduct.name = cmpData.detectedProductTitle;
+                            pendingGeneratedProduct.category = classifyAffiliateCategoryByJeoah(cmpData.detectedProductTitle, pendingGeneratedProduct.description, pendingGeneratedProduct.hook);
+                            const nameInp = document.getElementById('product-name-input');
+                            if (nameInp && !nameInp.value.trim()) nameInp.value = cmpData.detectedProductTitle;
                         }
                         window.__jeoahOfferAlternatives = {};
                         window.selectPendingOfferVariant = function (offerIdx, altIdx) {

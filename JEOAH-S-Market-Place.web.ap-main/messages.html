@@ -47,6 +47,21 @@
       </span>
     </div>
 
+    <!-- Boîte de réception : Conversations reçues (Vendeur & Acheteur) -->
+    <section id="inbox-section" class="bg-white rounded-2xl border border-purple-100 shadow-sm p-3.5 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="fas fa-inbox text-purple-700"></i> Boîte de réception — Mes discussions (<span id="inbox-count">0</span>)
+        </p>
+        <button type="button" onclick="refreshInbox(true)" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 text-[11px] font-bold transition">
+          <i class="fas fa-rotate mr-1"></i> Actualiser
+        </button>
+      </div>
+      <div id="inbox-rooms-list" class="flex gap-2 overflow-x-auto pb-1">
+        <span class="text-[11px] text-slate-400">Recherche de vos messages reçus…</span>
+      </div>
+    </section>
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
 
       <!-- Colonne Gauche : Zone de Chat -->
@@ -152,21 +167,46 @@
 
   <script>
     const params = new URLSearchParams(location.search);
-    const vendorName = params.get('to') || 'Boutique Vendeur';
-    const productName = params.get('product') || '';
-    const productPriceUsd = Number(params.get('price') || 0) || 0;
+    const hasExplicitTarget = Boolean(params.get('room') || params.get('to'));
+    let vendorName = params.get('to') || 'Boutique Vendeur';
+    let vendorEmailParam = (params.get('vendorEmail') || '').trim().toLowerCase();
+    let productName = params.get('product') || '';
+    let productPriceUsd = Number(params.get('price') || 0) || 0;
     const authUser = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null') || {};
     const myEmail = (authUser.email || 'client@jeoahs.com').toLowerCase();
     const myRole = (authUser.role || 'acheteur').toLowerCase() === 'vendeur' ? 'vendeur' : 'acheteur';
     const myName = authUser.name || myEmail.split('@')[0] || 'Client JEOAH\'S';
-    const roomId = (params.get('room') || `${vendorName}_${myEmail}`).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').slice(0, 96);
-    const localKey = `jeoahs_chat_${roomId}`;
+    let roomId = (params.get('room') || `${vendorName}_${myEmail}`).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').slice(0, 96);
+    let localKey = `jeoahs_chat_${roomId}`;
+    let inboxRooms = [];
+    let autoPickedInboxRoom = false;
 
-    document.getElementById('chat-vendor-title').textContent = vendorName;
-    document.getElementById('vendor-avatar-letter').textContent = vendorName.slice(0, 1).toUpperCase();
-    if (productName) {
-      document.getElementById('chat-product-sub').textContent = `Produit : ${productName}${productPriceUsd ? ' ($' + productPriceUsd.toFixed(2) + ')' : ''}`;
+    function getMyKnownStoreNames() {
+      const names = [];
+      try {
+        const sfVen = JSON.parse(localStorage.getItem('jeoahs_custom_storefront_vendeur') || 'null');
+        const sfAff = JSON.parse(localStorage.getItem('jeoahs_custom_storefront_affilie') || 'null');
+        const vp = JSON.parse(localStorage.getItem('jeoahs_vendor_profile') || 'null');
+        const ap = JSON.parse(localStorage.getItem('jeoahs_affiliate_profile') || 'null');
+        [sfVen?.name, sfAff?.name, vp?.storeName, ap?.username].forEach(n => {
+          if (n && !names.includes(n)) names.push(n);
+        });
+      } catch (_) {}
+      return names;
     }
+
+    function updateChatHeader() {
+      const displayPeer = (currentRoomMeta.buyerEmail && currentRoomMeta.buyerEmail.toLowerCase() !== myEmail)
+        ? `${vendorName} · Client : ${currentRoomMeta.buyerName || currentRoomMeta.buyerEmail}`
+        : vendorName;
+      document.getElementById('chat-vendor-title').textContent = displayPeer;
+      document.getElementById('vendor-avatar-letter').textContent = (vendorName || 'V').slice(0, 1).toUpperCase();
+      document.getElementById('chat-product-sub').textContent = productName
+        ? `Produit : ${productName}${productPriceUsd ? ' ($' + productPriceUsd.toFixed(2) + ')' : ''}`
+        : 'Discussion livraison & commande sécurisée';
+    }
+
+    updateChatHeader();
 
     const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -251,25 +291,101 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    async function loadMessages() {
+    function renderInbox() {
+      const listEl = document.getElementById('inbox-rooms-list');
+      const countEl = document.getElementById('inbox-count');
+      if (countEl) countEl.textContent = String(inboxRooms.length);
+      if (!listEl) return;
+      if (!inboxRooms.length) {
+        listEl.innerHTML = `<span class="text-[11px] text-slate-400">Aucune autre discussion reçue pour le moment (${esc(myEmail)}).</span>`;
+        return;
+      }
+      listEl.innerHTML = inboxRooms.map(r => {
+        const active = r.id === roomId;
+        const isIncoming = String(r.buyerEmail || '').toLowerCase() && String(r.buyerEmail || '').toLowerCase() !== myEmail;
+        const title = isIncoming
+          ? (r.buyerName || r.buyerEmail || 'Acheteur')
+          : (r.vendorName || 'Boutique Vendeur');
+        const sub = r.productName ? `${r.vendorName || ''} · ${r.productName}` : (r.vendorName || 'Discussion');
+        return `<button type="button" onclick="selectChatRoom('${esc(r.id)}')" class="shrink-0 text-left max-w-[230px] rounded-xl border px-3 py-2 transition cursor-pointer ${active ? 'border-purple-600 bg-purple-50 shadow-sm' : 'border-slate-200 bg-slate-50/70 hover:border-purple-300'}">
+          <div class="flex items-center justify-between gap-2">
+            <strong class="text-xs text-slate-900 truncate">${esc(title)}</strong>
+            ${isIncoming ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-extrabold">Client</span>' : '<span class="shrink-0 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[9px] font-extrabold">Boutique</span>'}
+          </div>
+          <p class="text-[10px] font-semibold text-purple-700 truncate">${esc(sub)}</p>
+          <p class="text-[11px] text-slate-600 truncate mt-0.5">${esc(r.lastMessage || 'Ouvrir la conversation…')}</p>
+        </button>`;
+      }).join('');
+    }
+
+    window.selectChatRoom = function (targetRoomId) {
+      const found = inboxRooms.find(r => r.id === targetRoomId);
+      roomId = targetRoomId;
+      localKey = `jeoahs_chat_${roomId}`;
+      currentMessages = [];
+      currentRoomMeta = { orderPaid: false, deliverySlip: null, deliveryStatus: '' };
+      if (found) {
+        vendorName = found.vendorName || vendorName;
+        vendorEmailParam = found.vendorEmail || vendorEmailParam;
+        productName = found.productName || '';
+        currentRoomMeta = { ...currentRoomMeta, ...found };
+      }
+      updateChatHeader();
+      renderInbox();
+      loadMessages(true);
+    };
+
+    window.refreshInbox = async function (manual = false) {
+      if (!myEmail || myEmail === 'client@jeoahs.com') {
+        renderInbox();
+        return;
+      }
+      try {
+        const storesParam = getMyKnownStoreNames().join('|');
+        const res = await fetch(`/api/chat-messages?email=${encodeURIComponent(myEmail)}&stores=${encodeURIComponent(storesParam)}`, { cache: 'no-store' });
+        const json = await res.json().catch(() => null);
+        if (json?.ok && Array.isArray(json.rooms)) {
+          inboxRooms = json.rooms;
+          // Si le vendeur ouvre /messages.html sans paramètre ?to= ni ?room=, ouvrir directement sa conversation la plus récente !
+          if (!hasExplicitTarget && !autoPickedInboxRoom && inboxRooms.length) {
+            autoPickedInboxRoom = true;
+            window.selectChatRoom(inboxRooms[0].id);
+            return;
+          }
+          renderInbox();
+        }
+      } catch (_) {
+        if (manual) renderInbox();
+      }
+    };
+
+    async function loadMessages(forceReplace = false) {
+      const reqRoom = roomId;
       try {
         const localSaved = JSON.parse(localStorage.getItem(localKey) || 'null');
-        if (localSaved) {
+        if (localSaved && (!currentMessages.length || forceReplace)) {
           currentMessages = localSaved.messages || [];
           currentRoomMeta = localSaved.meta || currentRoomMeta;
+          updateChatHeader();
           renderRoomState();
           renderMessages();
         }
       } catch (_) {}
       try {
-        const res = await fetch(`/api/chat-messages?room=${encodeURIComponent(roomId)}`, { cache: 'no-store' });
+        const res = await fetch(`/api/chat-messages?room=${encodeURIComponent(reqRoom)}`, { cache: 'no-store' });
         const json = await res.json().catch(() => null);
+        if (reqRoom !== roomId) return;
         if (json?.ok) {
-          if (json.room) currentRoomMeta = { ...currentRoomMeta, ...json.room };
-          if (Array.isArray(json.messages) && json.messages.length >= currentMessages.length) {
+          if (json.room) {
+            currentRoomMeta = { ...currentRoomMeta, ...json.room };
+            if (json.room.vendorName) vendorName = json.room.vendorName;
+            if (json.room.productName) productName = json.room.productName;
+          }
+          if (Array.isArray(json.messages) && (forceReplace || json.messages.length >= currentMessages.length)) {
             currentMessages = json.messages;
           }
           localStorage.setItem(localKey, JSON.stringify({ meta: currentRoomMeta, messages: currentMessages }));
+          updateChatHeader();
           renderRoomState();
           renderMessages();
         }
@@ -388,11 +504,12 @@
       const checked = currentRoomMeta.orderPaid ? { text: raw, filtered: false } : clientFilterContact(raw);
       document.getElementById('filter-warning')?.classList.toggle('hidden', !checked.filtered);
       input.value = '';
+      const effectiveSenderRole = (currentRoomMeta.buyerEmail && currentRoomMeta.buyerEmail.toLowerCase() !== myEmail) ? 'vendeur' : myRole;
       const msg = {
         type: 'text',
         senderName: myName,
         senderEmail: myEmail,
-        senderRole: myRole,
+        senderRole: effectiveSenderRole,
         text: checked.text,
         createdAt: new Date().toISOString()
       };
@@ -403,13 +520,23 @@
         await fetch('/api/chat-messages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ room: roomId, vendorName, buyerEmail: myEmail, productName, ...msg })
+          body: JSON.stringify({
+            room: roomId,
+            vendorName,
+            vendorEmail: currentRoomMeta.vendorEmail || vendorEmailParam || '',
+            buyerEmail: currentRoomMeta.buyerEmail || (effectiveSenderRole === 'acheteur' ? myEmail : ''),
+            buyerName: currentRoomMeta.buyerName || (effectiveSenderRole === 'acheteur' ? myName : ''),
+            productName,
+            ...msg
+          })
         });
+        refreshInbox();
       } catch (_) {}
     });
 
+    refreshInbox();
     loadMessages();
-    setInterval(loadMessages, 8000);
+    setInterval(() => { loadMessages(); refreshInbox(); }, 6000);
   </script>
   <script src="/public/jeoah-loader.js" defer></script>
 </body>

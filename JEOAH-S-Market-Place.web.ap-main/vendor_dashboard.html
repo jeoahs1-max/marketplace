@@ -155,6 +155,25 @@
 
             renderVendorCertification(lateOrders.length);
             renderOrderTracking(localOrders);
+
+            // Charger le nombre de conversations reçues dans la messagerie vendeur
+            try {
+                const authAcc = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null');
+                const vProf = JSON.parse(localStorage.getItem('jeoahs_vendor_profile') || 'null');
+                const sfVen = JSON.parse(localStorage.getItem('jeoahs_custom_storefront_vendeur') || 'null');
+                if (authAcc?.email) {
+                    const stores = [sfVen?.name, vProf?.storeName].filter(Boolean).join('|');
+                    fetch(`/api/chat-messages?email=${encodeURIComponent(authAcc.email)}&stores=${encodeURIComponent(stores)}`, { cache: 'no-store' })
+                        .then(r => r.json())
+                        .then(d => {
+                            const badge = document.getElementById('vendor-msg-badge');
+                            if (badge && d?.ok && Array.isArray(d.rooms) && d.rooms.length > 0) {
+                                badge.textContent = String(d.rooms.length);
+                                badge.classList.remove('hidden');
+                            }
+                        }).catch(() => {});
+                }
+            } catch (_) {}
         }
 
         function renderVendorCertification(lateCount) {
@@ -459,6 +478,7 @@
                 <a href="affiliate-storefront.html?role=vendeur" class="text-purple-700 font-extrabold bg-purple-50 border border-purple-200"><i class="fas fa-store text-purple-600"></i> Ma Vitrine Personnalisée</a>
                 <a href="vendor_product_submission.html"><i class="fas fa-box"></i> Produits</a>
                 <a href="vendor_orders.html"><i class="fas fa-clipboard-list"></i> Commandes</a>
+                <a href="/messages.html" class="flex items-center justify-between"><span class="inline-flex items-center gap-2"><i class="fas fa-comments text-purple-600"></i> Messages</span><span id="vendor-msg-badge" class="hidden px-2 py-0.5 rounded-full bg-pink-600 text-white text-[10px] font-extrabold">0</span></a>
                 <a href="#report" onclick="showVendorReport(); return false;"><i class="fas fa-chart-line"></i>
                     Statistiques</a>
                 <a href="vendor-setup.html"><i class="fas fa-cog"></i> Paramètres</a>

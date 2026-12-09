@@ -1,20 +1,57 @@
-﻿<div id="jeoah-widget" style="position:fixed;right:20px;bottom:20px;z-index:9999;font-family:Inter,Arial,sans-serif">
+﻿<style>
+  @media (max-width: 640px) {
+    #jeoah-widget {
+      right: 10px !important;
+      bottom: 12px !important;
+    }
+    #jeoah-panel:not(.jeoah-expanded) {
+      width: min(325px, calc(100vw - 20px)) !important;
+      height: min(345px, 44vh) !important;
+      border-radius: 16px !important;
+    }
+    #jeoah-panel.jeoah-expanded {
+      width: calc(100vw - 20px) !important;
+      height: min(520px, 74vh) !important;
+    }
+    #jeoah-panel:not(.jeoah-expanded) #jeoah-header-bar {
+      padding: 9px 12px !important;
+    }
+    #jeoah-panel:not(.jeoah-expanded) #jeoah-messages {
+      padding: 10px !important;
+      font-size: 12px !important;
+    }
+    #jeoah-panel:not(.jeoah-expanded) #jeoah-form {
+      padding: 7px 9px !important;
+    }
+    #jeoah-open {
+      width: 50px !important;
+      height: 50px !important;
+      font-size: 19px !important;
+    }
+  }
+</style>
+<div id="jeoah-widget" style="position:fixed;right:20px;bottom:20px;z-index:9999;font-family:Inter,Arial,sans-serif">
   <div id="jeoah-panel" hidden
-    style="width:min(390px,calc(100vw - 32px));height:min(540px,calc(100vh - 32px));background:#fff;border:1px solid #eadff4;border-radius:20px;box-shadow:0 18px 45px rgba(36,16,79,0.3);display:none;flex-direction:column;overflow:hidden">
+    style="width:min(370px,calc(100vw - 28px));height:min(490px,calc(100vh - 32px));background:#fff;border:1px solid #eadff4;border-radius:20px;box-shadow:0 18px 45px rgba(36,16,79,0.3);display:none;flex-direction:column;overflow:hidden;transition:height 0.2s,width 0.2s">
 
     <!-- En-tête Assistant JEOAH -->
-    <div
-      style="padding:14px 18px;background:linear-gradient(135deg,#24104f,#a31266);color:#fff;display:flex;align-items:center;justify-content:space-between">
+    <div id="jeoah-header-bar"
+      style="padding:12px 15px;background:linear-gradient(135deg,#24104f,#a31266);color:#fff;display:flex;align-items:center;justify-content:space-between">
       <div style="display:flex;align-items:center;gap:10px">
         <img src="/public/assets/logo.png" alt="JEOAH"
-          style="width:34px;height:34px;border-radius:10px;object-fit:cover;border:1px solid rgba(255,255,255,0.3)">
+          style="width:32px;height:32px;border-radius:10px;object-fit:cover;border:1px solid rgba(255,255,255,0.3)">
         <div>
-          <strong style="font-size:15px;display:block;line-height:1.2">JEOAH IA</strong>
+          <strong style="font-size:14px;display:block;line-height:1.2">JEOAH IA</strong>
           <span style="font-size:11px;color:#fce7f3;opacity:0.9">Assistant intelligent de la plateforme</span>
         </div>
       </div>
-      <button id="jeoah-close" type="button" aria-label="Fermer l'assistant JEOAH" title="Fermer l'assistant"
-        style="border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer;padding:4px 8px;line-height:1">&times;</button>
+      <div style="display:flex;align-items:center;gap:4px">
+        <button id="jeoah-expand" type="button" aria-label="Agrandir ou réduire la fenêtre JEOAH" title="Agrandir / Réduire"
+          onclick="const p=document.getElementById('jeoah-panel'); if(p){ p.classList.toggle('jeoah-expanded'); this.textContent = p.classList.contains('jeoah-expanded') ? '⤡' : '⤢'; }"
+          style="border:1px solid rgba(255,255,255,0.35);border-radius:8px;background:rgba(255,255,255,0.12);color:#fff;font-size:14px;cursor:pointer;padding:3px 7px;line-height:1.1">⤢</button>
+        <button id="jeoah-close" type="button" aria-label="Fermer l'assistant JEOAH" title="Fermer l'assistant"
+          style="border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer;padding:4px 8px;line-height:1">&times;</button>
+      </div>
     </div>
 
     <!-- Barre Statut & Contrôles -->

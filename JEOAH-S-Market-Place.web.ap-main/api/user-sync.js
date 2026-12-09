@@ -59,8 +59,8 @@ module.exports = async (req, res) => {
             const sfLegacy = d.storefront || {};
             const sfVen = d.storefront_vendeur || sfLegacy;
             const sfAff = d.storefront_affilie || sfLegacy;
-            const venStoreName = sfVen.storeName || d.email?.split('@')[0] || 'Boutique Vendeur';
-            const affStoreName = sfAff.storeName || d.email?.split('@')[0] || 'Vitrine Affilié';
+            const venStoreName = sfVen.storeName || sfLegacy.storeName || d.email?.split('@')[0] || 'Boutique Vendeur';
+            const affStoreName = sfAff.storeName || sfLegacy.storeName || d.email?.split('@')[0] || 'Vitrine Affilié';
             const affList = Array.isArray(d.affiliateProducts) ? d.affiliateProducts : [];
             const venList = Array.isArray(d.vendorProducts) ? d.vendorProducts : [];
 
