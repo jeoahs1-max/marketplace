@@ -207,6 +207,66 @@ function buildRangeAndModels(ranked = []) {
   return { best: ranked[0], priceRange, alternatives: models };
 }
 
+async function verifyImagesBatchWithVision(sourceTitle, sourceImage, brand, candidates = []) {
+  const apiKey = String(process.env.OPENAI_API_KEY || '').trim();
+  const hasSourceImg = typeof sourceImage === 'string' && (sourceImage.startsWith('http://') || sourceImage.startsWith('https://') || sourceImage.startsWith('data:image/')) && !sourceImage.includes('/assets/logo.png');
+  const validItems = candidates
+    .map((c, idx) => ({ ...c, _batchIdx: idx }))
+    .filter(c => typeof c.imageUrl === 'string' && (c.imageUrl.startsWith('http://') || c.imageUrl.startsWith('https://')));
+
+  if (!apiKey || !hasSourceImg || !validItems.length) {
+    return candidates.map((_, idx) => idx);
+  }
+
+  const content = [
+    {
+      type: 'text',
+      text: `Compare VISUELLEMENT l'IMAGE SOURCE (première image ci-dessous) avec chaque IMAGE CANDIDATE (#0 à #${validItems.length - 1}).
+Produit source : "${String(sourceTitle || '').slice(0, 140)}"${brand ? ` (Marque : ${brand})` : ''}.
+RÈGLE STRICTE :
+- Garde uniquement les candidats qui représentent le MÊME produit ou un modèle visuellement quasi-identique (même forme d'objet, même usage exact, même format : par ex. des écouteurs intra-auriculaires compacts dans un boîtier vs PAS un gros casque tour-de-cou ni une caméra/lunettes ; un kit multi-pièces de massage en bois vs PAS un simple rouleau seul ni un autre objet).
+- Si la marque source (${brand || 'spécifique'}) est connue et qu'un candidat a des fonctions incompatibles (ex: "1080P Camera" quand la source n'a pas de caméra), REJETTE-LE absolument !
+- Classe validIndices du MEILLEUR match visuel (et même marque/modèle si présent) au moins proche. Si AUCUN candidat ne correspond visuellement, retourne "validIndices": [].
+Candidats :\n${validItems.map((it, i) => `#${i} [${it.platform} | ${it.price || ''}] ${String(it.title || '').slice(0, 95)}`).join('\n')}
+Réponds STRICTEMENT en JSON : {"validIndices":[0,...],"rejectedReasons":{"1":"raison courte"}}`
+    },
+    { type: 'image_url', image_url: { url: sourceImage, detail: 'low' } },
+    ...validItems.map(it => ({ type: 'image_url', image_url: { url: it.imageUrl, detail: 'low' } }))
+  ];
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        max_completion_tokens: 220,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content: 'Tu es un contrôleur visuel e-commerce très strict. Ne valide jamais une photo d\'un produit différent ou d\'un modèle incompatible juste parce qu\'il partage un mot générique.'
+          },
+          { role: 'user', content }
+        ]
+      })
+    });
+    clearTimeout(timer);
+    const data = await resp.json().catch(() => null);
+    const parsed = JSON.parse(data?.choices?.[0]?.message?.content || '{}');
+    if (Array.isArray(parsed?.validIndices)) {
+      return parsed.validIndices
+        .map(n => Number(n))
+        .filter(n => Number.isInteger(n) && n >= 0 && n < validItems.length)
+        .map(n => validItems[n]._batchIdx);
+    }
+  } catch (_) {}
+  return candidates.map((_, idx) => idx);
+}
+
 async function fetchAliExpressOnce(keywords, trackingId, language = 'EN', debug = {}) {
   const appKey = String(process.env.ALIEXPRESS_APP_KEY || '').trim();
   const appSecret = String(process.env.ALIEXPRESS_APP_SECRET || '').trim();
@@ -301,11 +361,12 @@ async function queryAliExpressLive(plan, sourceTitle, trackingId = 'default', de
       return true;
     });
 
-  const { best, priceRange, alternatives } = buildRangeAndModels(ranked);
+  const { best, priceRange, alternatives } = buildRangeAndModels(ranked.slice(0, 8));
   return {
     ...best,
     priceRange,
-    alternatives
+    alternatives,
+    allCandidates: ranked.slice(0, 8).map(({ score, ...rest }) => rest)
   };
 }
 
@@ -541,7 +602,10 @@ function buildJeoahBuyerSummary(productName, offers) {
     const cheapest = priced[0];
     const highest = priced[priced.length - 1];
     const diff = (highest.num - cheapest.num).toFixed(2);
-    return `💡 Conseil JEOAH pour « ${String(productName || 'ce produit').slice(0, 48)} » : l’offre la plus économique démarre sur ${cheapest.platform} (${cheapest.priceRange || cheapest.priceStr}, soit jusqu'à $${diff} d'écart vs ${highest.platform} à ${highest.priceStr})${multiNote}. Amazon reste idéal pour la livraison ultra-rapide et ${cheapest.platform} pour le meilleur tarif.`;
+    const secondAdvice = String(cheapest.platform || '').toLowerCase().includes('amazon')
+      ? `Amazon propose à la fois le meilleur tarif et une livraison rapide`
+      : `Amazon reste idéal pour la livraison ultra-rapide et ${cheapest.platform} pour payer le meilleur tarif`;
+    return `💡 Conseil JEOAH pour « ${String(productName || 'ce produit').slice(0, 48)} » : l’offre la plus économique démarre sur ${cheapest.platform} (${cheapest.priceRange || cheapest.priceStr}, soit jusqu'à $${diff} d'écart vs ${highest.platform} à ${highest.priceStr})${multiNote}. ${secondAdvice}.`;
   }
   if (priced.length === 1) {
     const only = priced[0];
@@ -579,11 +643,13 @@ module.exports = async (req, res) => {
     debug.mustMatchAny = searchPlan.mustMatchAny;
     debug.usedVision = searchPlan.usedVision;
 
-    // Vérifier si une offre secondaire existante est hors-sujet par rapport à l'image (ex: ancien taille-crayon enregistré sur un kit de massage)
+    // Vérifier si une offre secondaire existante est fiable et déjà vérifiée visuellement
     const isExistingOfferValid = (off, idx) => {
       if (idx === 0) return true;
       const hasPrice = (parseFloat(String(off?.price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
       if (!hasPrice) return false;
+      // Toujours re-vérifier via API si l'offre enregistrée n'a pas encore été validée visuellement ou n'a pas ses variantes
+      if (!off.visuallyVerified || !Array.isArray(off.alternatives) || !off.alternatives.length) return false;
       if (searchPlan.mustMatchAny?.length && off?.title) {
         return matchesRequiredProductType(off.title, searchPlan);
       }
@@ -620,40 +686,82 @@ module.exports = async (req, res) => {
         : Promise.resolve(null)
     ]);
 
-    if (aliLive && aliLive.price) {
-      enrichedOffers[aliIdx].price = aliLive.price;
-      if (aliLive.priceRange) enrichedOffers[aliIdx].priceRange = aliLive.priceRange;
-      if (aliLive.title) enrichedOffers[aliIdx].title = aliLive.title;
-      if (aliLive.imageUrl) enrichedOffers[aliIdx].imageUrl = aliLive.imageUrl;
-      if (aliLive.url) enrichedOffers[aliIdx].url = aliLive.url;
-      enrichedOffers[aliIdx].liveApi = true;
-      enrichedOffers[aliIdx].sameBrand = isLikelySameBrand(productName, aliLive.title);
-      enrichedOffers[aliIdx].usedVision = searchPlan.usedVision;
-      enrichedOffers[aliIdx].alternatives = aliLive.alternatives || [];
+    // 2. Contrôle visuel comparatif côté serveur (source image vs photos candidates) pour rejeter tout faux match visuel
+    const visualPool = [];
+    const registerVisualCandidate = (offIdx, item, source) => {
+      if (!item || !item.imageUrl) return;
+      visualPool.push({ ...item, _offIdx: offIdx, _source: source });
+    };
+
+    if (aliIdx >= 0 && !aliValid) {
+      if (enrichedOffers[aliIdx].imageUrl && parseFloat(String(enrichedOffers[aliIdx].price || '').replace(/[^0-9.]/g, '')) > 0) {
+        registerVisualCandidate(aliIdx, { ...enrichedOffers[aliIdx], platform: 'AliExpress', priceNum: parseFloat(String(enrichedOffers[aliIdx].price || '').replace(/[^0-9.]/g, '')) || 0 }, 'stored');
+      }
+      (aliLive?.allCandidates || aliLive?.alternatives || []).forEach(c => registerVisualCandidate(aliIdx, c, 'live'));
+    }
+    if (ebayIdx >= 0 && !ebayValid) {
+      if (enrichedOffers[ebayIdx].imageUrl && parseFloat(String(enrichedOffers[ebayIdx].price || '').replace(/[^0-9.]/g, '')) > 0) {
+        registerVisualCandidate(ebayIdx, { ...enrichedOffers[ebayIdx], platform: 'eBay', priceNum: parseFloat(String(enrichedOffers[ebayIdx].price || '').replace(/[^0-9.]/g, '')) || 0 }, 'stored');
+      }
+      (ebayLive?.alternatives || []).forEach(c => registerVisualCandidate(ebayIdx, c, 'live'));
+    }
+    if (amzIdx >= 0 && !amzValid) {
+      if (enrichedOffers[amzIdx].imageUrl && parseFloat(String(enrichedOffers[amzIdx].price || '').replace(/[^0-9.]/g, '')) > 0) {
+        registerVisualCandidate(amzIdx, { ...enrichedOffers[amzIdx], platform: 'Amazon', priceNum: parseFloat(String(enrichedOffers[amzIdx].price || '').replace(/[^0-9.]/g, '')) || 0 }, 'stored');
+      }
+      (amazonLive?.alternatives || []).forEach(c => registerVisualCandidate(amzIdx, c, 'live'));
     }
 
-    if (ebayLive && ebayLive.price) {
-      enrichedOffers[ebayIdx].price = ebayLive.price;
-      if (ebayLive.priceRange) enrichedOffers[ebayIdx].priceRange = ebayLive.priceRange;
-      if (ebayLive.title) enrichedOffers[ebayIdx].title = ebayLive.title;
-      if (ebayLive.imageUrl) enrichedOffers[ebayIdx].imageUrl = ebayLive.imageUrl;
-      if (ebayLive.url) enrichedOffers[ebayIdx].url = ebayLive.url;
-      enrichedOffers[ebayIdx].liveApi = true;
-      enrichedOffers[ebayIdx].sameBrand = isLikelySameBrand(productName, ebayLive.title);
-      enrichedOffers[ebayIdx].usedVision = searchPlan.usedVision;
-      enrichedOffers[ebayIdx].alternatives = ebayLive.alternatives || [];
-    }
+    if (visualPool.length) {
+      const keptPoolIndices = await verifyImagesBatchWithVision(effectiveDisplayTitle, productImage, searchPlan.brand, visualPool);
+      const keptByOfferIdx = new Map();
+      keptPoolIndices.forEach(pIdx => {
+        const it = visualPool[pIdx];
+        if (!it) return;
+        const arr = keptByOfferIdx.get(it._offIdx) || [];
+        const { _offIdx, _source, ...cleanItem } = it;
+        if (!cleanItem.priceNum) {
+          cleanItem.priceNum = parseFloat(String(cleanItem.price || '').replace(/[^0-9.]/g, '')) || 0;
+        }
+        arr.push(cleanItem);
+        keptByOfferIdx.set(_offIdx, arr);
+      });
 
-    if (amazonLive && (amazonLive.price || amazonLive.imageUrl)) {
-      if (amazonLive.price) enrichedOffers[amzIdx].price = amazonLive.price;
-      if (amazonLive.priceRange) enrichedOffers[amzIdx].priceRange = amazonLive.priceRange;
-      if (amazonLive.title) enrichedOffers[amzIdx].title = amazonLive.title;
-      if (amazonLive.imageUrl) enrichedOffers[amzIdx].imageUrl = amazonLive.imageUrl;
-      if (amazonLive.url) enrichedOffers[amzIdx].url = amazonLive.url;
-      enrichedOffers[amzIdx].liveApi = true;
-      enrichedOffers[amzIdx].sameBrand = isLikelySameBrand(productName, amazonLive.title);
-      enrichedOffers[amzIdx].usedVision = searchPlan.usedVision;
-      enrichedOffers[amzIdx].alternatives = amazonLive.alternatives || [];
+      const applyVisualResult = (idx) => {
+        if (idx < 0) return;
+        const list = keptByOfferIdx.get(idx) || [];
+        if (list.length) {
+          const { best, priceRange, alternatives } = buildRangeAndModels(list.map(x => ({ ...x, score: 1 })));
+          enrichedOffers[idx].price = best.price || enrichedOffers[idx].price;
+          if (priceRange) enrichedOffers[idx].priceRange = priceRange;
+          else delete enrichedOffers[idx].priceRange;
+          if (best.title) enrichedOffers[idx].title = best.title;
+          if (best.imageUrl) enrichedOffers[idx].imageUrl = best.imageUrl;
+          if (best.url) enrichedOffers[idx].url = best.url;
+          enrichedOffers[idx].liveApi = true;
+          enrichedOffers[idx].visuallyVerified = true;
+          enrichedOffers[idx].sameBrand = isLikelySameBrand(productName, best.title);
+          enrichedOffers[idx].usedVision = searchPlan.usedVision;
+          enrichedOffers[idx].alternatives = alternatives;
+          delete enrichedOffers[idx].noVisualMatch;
+        } else {
+          // Aucun produit visuellement équivalent trouvé -> ne JAMAIS afficher une fausse photo hors-sujet
+          enrichedOffers[idx].price = '';
+          enrichedOffers[idx].imageUrl = '';
+          enrichedOffers[idx].title = '';
+          enrichedOffers[idx].alternatives = [];
+          delete enrichedOffers[idx].priceRange;
+          enrichedOffers[idx].liveApi = false;
+          enrichedOffers[idx].visuallyVerified = false;
+          enrichedOffers[idx].noVisualMatch = true;
+        }
+      };
+
+      if (aliIdx >= 0 && !aliValid) applyVisualResult(aliIdx);
+      if (ebayIdx >= 0 && !ebayValid) applyVisualResult(ebayIdx);
+      if (amzIdx >= 0 && !amzValid) applyVisualResult(amzIdx);
+      debug.visualPoolTotal = visualPool.length;
+      debug.visualPoolKept = keptPoolIndices.length;
     }
 
     // Optimiser l'URL de recherche directe (notamment Shein / Temu / Walmart qui n'ont pas d'API ouverte) avec les mots-clés visuels courts

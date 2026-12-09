@@ -1014,34 +1014,41 @@
         }
       };
 
-      const renderOfferCards = (list) => {
+      const renderOfferCards = (list, verifying = false) => {
         currentOffersState = list;
         return list.map((offer, idx) => {
           const altsCount = Array.isArray(offer.alternatives) ? offer.alternatives.length : 0;
-          const displayPrice = offer.priceRange || offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›';
+          const isChecking = verifying && idx > 0 && !offer.visuallyVerified;
+          const noVisual = Boolean(idx > 0 && offer.noVisualMatch);
+          const displayPrice = isChecking ? 'Vérification...' : (noVisual ? 'Rechercher sur ' + offer.platform : (offer.priceRange || offer.price || (idx === 0 ? prod.price : '') || 'Voir le prix ›'));
           const actionHref = offer.optimizedSearchUrl || offer.url || '#';
+          const cardImg = idx === 0 ? (offer.imageUrl || prod.imageUrl || '/public/assets/logo.png') : (offer.imageUrl || '');
           return `
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
               <div>
                 <div class="flex items-center justify-between gap-2 mb-3">
                   <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide ${getBadgeClass(offer.platform)}">${esc(offer.platform || 'Partenaire')}</span>
-                  ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (offer.liveApi ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Prix API direct</span>' : '<span class="text-[10px] font-semibold text-slate-400">Comparatif</span>')}
+                  ${idx === 0 ? '<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Offre principale</span>' : (isChecking ? '<span class="text-[10px] font-semibold text-purple-600"><i class="fas fa-spinner fa-spin mr-1"></i>Vérif. photo</span>' : (offer.visuallyVerified ? '<span class="text-[10px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">Image &amp; Prix vérifiés</span>' : '<span class="text-[10px] font-semibold text-slate-400">Recherche directe</span>'))}
                 </div>
-                <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center">
-                  <img src="${esc(offer.imageUrl || prod.imageUrl || '/public/assets/logo.png')}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain p-2" onerror="this.src='/public/assets/logo.png'">
+                <div class="aspect-square rounded-xl overflow-hidden bg-slate-50 border border-slate-100 mb-3 flex items-center justify-center text-center p-3">
+                  ${isChecking
+                    ? '<div class="text-xs text-slate-400 space-y-2"><i class="fas fa-spinner fa-spin text-2xl text-purple-500"></i><p>Vérification visuelle du même produit...</p></div>'
+                    : (cardImg && !noVisual
+                        ? `<img src="${esc(cardImg)}" alt="${esc(offer.title || prod.name)}" class="w-full h-full object-contain" onerror="this.src='/public/assets/logo.png'">`
+                        : `<div class="text-[11px] text-slate-500 space-y-1.5"><i class="fas fa-search text-2xl text-purple-400"></i><p class="font-bold text-slate-700">Aucun modèle visuellement identique en cache</p><p>Cliquez ci-dessous pour chercher ce produit exact sur ${esc(offer.platform)}.</p></div>`)}
                 </div>
-                <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(offer.title || prod.name)}</p>
+                <p class="text-xs font-bold text-slate-800 line-clamp-2">${esc(isChecking || noVisual ? prod.name : (offer.title || prod.name))}</p>
                 <p class="text-sm font-black text-purple-800 mt-1">${esc(displayPrice)}</p>
-                ${altsCount > 1 ? `<p class="text-[10px] font-bold text-indigo-700 mt-0.5">${altsCount} modèles trouvés — cliquez pour choisir ici</p>` : ''}
+                ${!isChecking && altsCount > 1 ? `<p class="text-[10px] font-bold text-indigo-700 mt-0.5">${altsCount} modèles vérifiés — cliquez pour choisir ici</p>` : ''}
               </div>
               <div class="space-y-1.5">
-                ${altsCount > 1 ? `
+                ${!isChecking && altsCount > 1 ? `
                   <button type="button" onclick="showPlatformModelsInShowcase(${idx})" class="block w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs text-center transition shadow-sm">
                     👀 Voir les ${altsCount} modèles (${esc(offer.platform)}) ›
                   </button>
                 ` : ''}
                 <a href="${esc(actionHref)}" target="_blank" rel="noopener noreferrer" onclick="trackShowcaseEvent('product_click', { id: '${esc(prod.id)}', name: '${esc(prod.name)}', storeId: '${esc(prod.storeId || '')}', storeRole: '${esc(prod.storeRole || '')}' })" class="block w-full py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs text-center transition shadow-sm">
-                  ⚡ Terminer sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
+                  ⚡ ${noVisual ? 'Chercher' : 'Terminer'} sur ${esc(offer.platform)} <i class="fas fa-arrow-up-right-from-square ml-1"></i>
                 </a>
               </div>
             </div>
@@ -1060,7 +1067,7 @@
             <button type="button" onclick="document.getElementById('compare-offers-modal').remove()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
           </div>
           <div id="compare-jeoah-summary" class="rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 p-4 text-xs text-purple-950 font-semibold leading-relaxed">
-            <i class="fas fa-robot text-purple-700 mr-1.5"></i> JEOAH vérifie les prix et modèles disponibles en direct (API AliExpress &amp; partenaires)...
+            <i class="fas fa-robot text-purple-700 mr-1.5"></i> JEOAH vérifie les images et prix en direct (Vision IA + API) pour garantir que c'est bien le même produit...
           </div>
           <div class="rounded-2xl bg-white border border-purple-200 p-3.5 space-y-2">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -1076,7 +1083,7 @@
           </div>
           <div id="compare-models-drawer" class="hidden rounded-2xl bg-white border border-indigo-200 p-4"></div>
           <div id="compare-offers-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            ${renderOfferCards(offers)}
+            ${renderOfferCards(offers, offers.length > 1)}
           </div>
         </div>
       `;
@@ -1098,13 +1105,17 @@
             renderProducts();
           }
           if (d?.ok && Array.isArray(d.offers) && gridEl) {
-            gridEl.innerHTML = renderOfferCards(d.offers);
+            gridEl.innerHTML = renderOfferCards(d.offers, false);
+          } else if (gridEl) {
+            gridEl.innerHTML = renderOfferCards(offers, false);
           }
           if (sumEl && d?.summary) {
             sumEl.innerHTML = `<i class="fas fa-robot text-purple-700 mr-1.5"></i> ${esc(d.summary)}`;
           }
         })
         .catch(() => {
+          const gridEl = document.getElementById('compare-offers-grid');
+          if (gridEl) gridEl.innerHTML = renderOfferCards(offers, false);
           const sumEl = document.getElementById('compare-jeoah-summary');
           if (sumEl) sumEl.innerHTML = `<i class="fas fa-robot text-purple-700 mr-1.5"></i> Conseil JEOAH : comparez Amazon (livraison rapide) avec AliExpress et Shein (petits prix) avant de commander.`;
         });
