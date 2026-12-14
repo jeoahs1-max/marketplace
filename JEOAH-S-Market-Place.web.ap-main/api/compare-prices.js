@@ -711,10 +711,12 @@ module.exports = async (req, res) => {
     };
 
     if (aliIdx >= 0 && !aliValid) {
-      if (enrichedOffers[aliIdx].imageUrl && parseFloat(String(enrichedOffers[aliIdx].price || '').replace(/[^0-9.]/g, '')) > 0) {
+      const liveCands = aliLive?.allCandidates || aliLive?.alternatives || [];
+      if (liveCands.length) {
+        liveCands.forEach(c => registerVisualCandidate(aliIdx, c, 'live'));
+      } else if (enrichedOffers[aliIdx].imageUrl && parseFloat(String(enrichedOffers[aliIdx].price || '').replace(/[^0-9.]/g, '')) > 0) {
         registerVisualCandidate(aliIdx, { ...enrichedOffers[aliIdx], platform: 'AliExpress', priceNum: parseFloat(String(enrichedOffers[aliIdx].price || '').replace(/[^0-9.]/g, '')) || 0 }, 'stored');
       }
-      (aliLive?.allCandidates || aliLive?.alternatives || []).forEach(c => registerVisualCandidate(aliIdx, c, 'live'));
     }
     if (ebayIdx >= 0 && !ebayValid) {
       if (enrichedOffers[ebayIdx].imageUrl && parseFloat(String(enrichedOffers[ebayIdx].price || '').replace(/[^0-9.]/g, '')) > 0) {

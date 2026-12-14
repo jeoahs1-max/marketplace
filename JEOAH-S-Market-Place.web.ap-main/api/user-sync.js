@@ -40,6 +40,9 @@ async function externalizeProductMedia(db, prod) {
   if (typeof copy.image === 'string' && copy.image.startsWith('data:image/')) {
     copy.image = await externalizeDataUri(db, copy.image);
   }
+  if (typeof copy.storeAvatar === 'string' && copy.storeAvatar.startsWith('data:image/')) {
+    copy.storeAvatar = await externalizeDataUri(db, copy.storeAvatar);
+  }
   if (Array.isArray(copy.images)) {
     copy.images = await Promise.all(copy.images.map(u => externalizeDataUri(db, u)));
   }
