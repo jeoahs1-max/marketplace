@@ -179,6 +179,16 @@
             document.getElementById('clicks-total').textContent = localStorage.getItem('jeoahs_affiliate_clicks') || '0';
             document.getElementById('sales-total').textContent = 'Non accessible';
             document.getElementById('balance-current').textContent = 'Payé par la plateforme';
+
+            const emailPill = document.getElementById('active-account-email-pill');
+            const internalBanner = document.getElementById('internal-admin-notice-banner');
+            const curEmail = String(JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null')?.email || '').trim().toLowerCase();
+            if (emailPill && curEmail) emailPill.textContent = `Compte : ${curEmail}`;
+            if (internalBanner) {
+                let isPdAdmin = false;
+                try { isPdAdmin = btoa(curEmail) === 'amVvYWhzMUBnbWFpbC5jb20='; } catch (_) {}
+                internalBanner.classList.toggle('hidden', !isPdAdmin);
+            }
         }
 
         async function loadClickStats() {
@@ -909,14 +919,21 @@
             if (fileInput) fileInput.value = '';
             pendingGeneratedProduct = null;
 
+            const syncAccCheck = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null');
+            let isPdAdminPub = false;
+            try { isPdAdminPub = btoa(String(syncAccCheck?.email || '').trim().toLowerCase()) === 'amVvYWhzMUBnbWFpbC5jb20='; } catch (_) {}
             const resultDiv = document.getElementById('generation-result');
             if (resultDiv) {
                 resultDiv.innerHTML = `
-                    <div class="mt-4 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-5 text-center space-y-3">
-                        <p class="text-base font-extrabold text-emerald-900"><i class="fas fa-check-circle text-emerald-600 mr-1.5"></i> Produit "${prod.name}" publié avec succès par JEOAH !</p>
-                        <p class="text-xs text-emerald-800">Il est maintenant visible sur votre Vitrine Affilié${subInfo.active ? ' et sur la Vitrine Centrale' : ''}.</p>
+                    <div class="mt-4 rounded-2xl border-2 ${isPdAdminPub ? 'border-amber-400 bg-amber-50' : 'border-emerald-400 bg-emerald-50'} p-5 text-center space-y-3">
+                        <p class="text-base font-extrabold ${isPdAdminPub ? 'text-amber-900' : 'text-emerald-900'}"><i class="fas ${isPdAdminPub ? 'fa-shield-alt text-amber-600' : 'fa-check-circle text-emerald-600'} mr-1.5"></i> Produit "${prod.name}" enregistré !</p>
+                        <p class="text-xs ${isPdAdminPub ? 'text-amber-900 font-semibold' : 'text-emerald-800'}">
+                            ${isPdAdminPub
+                                ? '🛡️ Vous êtes connectée sur le compte interne PDG (jeoahs1@gmail.com) : par sécurité, ses articles restent privés et n\'apparaissent pas sur la Vitrine Centrale ni sur la vitrine de jjeanlouis96@gmail.com. Pour publier en public, connectez-vous avec jjeanlouis96@gmail.com.'
+                                : `Il est maintenant visible sur votre Vitrine Affilié${subInfo.active ? ' et sur la Vitrine Centrale' : ''}.`}
+                        </p>
                         <div class="flex flex-wrap justify-center gap-3 pt-1">
-                            <a href="/affiliate-storefront.html" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700 shadow">Voir ma Vitrine →</a>
+                            <a href="/affiliate-storefront.html?role=affilie" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700 shadow">Voir ma Vitrine →</a>
                             <a href="/showcase.html" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold hover:bg-indigo-700 shadow">Voir la Vitrine Centrale →</a>
                         </div>
                     </div>
@@ -1113,7 +1130,7 @@
             <aside class="dashboard-sidebar h-fit">
                 <a href="#" class="active"><i class="fas fa-chart-pie"></i> Tableau de bord</a>
                 <a href="#link-generator-container"><i class="fas fa-link"></i> Mes liens</a>
-                <a href="affiliate-storefront.html"><i class="fas fa-store"></i> Ma vitrine</a>
+                <a href="affiliate-storefront.html?role=affilie"><i class="fas fa-store"></i> Ma vitrine</a>
                 <a href="affiliate_programs.html"><i class="fas fa-network-wired"></i> Partenaires</a>
                 <a href="subscription_manager.html"><i class="fas fa-star"></i> Abonnement</a>
             </aside>
@@ -1129,6 +1146,7 @@
                         <div>
                             <h1 id="welcome-message" class="text-3xl font-extrabold text-[#032C4F]">Bienvenue !</h1>
                             <p class="text-gray-600 mt-1 italic">Prêt à générer des commissions ?</p>
+                            <span id="active-account-email-pill" class="inline-block mt-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full"></span>
                         </div>
                     </div>
                     <div class="mt-4 sm:mt-0 text-sm text-right">
@@ -1158,6 +1176,14 @@
                         </button>
                     </div>
                 </header>
+
+                <div id="internal-admin-notice-banner" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                    <div class="space-y-0.5">
+                        <p class="font-extrabold text-sm text-amber-900"><i class="fas fa-shield-alt text-amber-600 mr-1.5"></i> Compte interne PDG (jeoahs1@gmail.com) actif sur ce domaine</p>
+                        <p>Par sécurité, les produits ajoutés depuis ce compte interne ne s'affichent pas sur la Vitrine Centrale publique ni sur votre vitrine Testeur (<code>jjeanlouis96@gmail.com</code>).</p>
+                    </div>
+                    <a href="/public/auth.html" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0">Changer vers compte Testeur</a>
+                </div>
 
                 <!-- Section des Statistiques Clés -->
                 <section>
