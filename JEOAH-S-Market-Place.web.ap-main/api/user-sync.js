@@ -1,4 +1,5 @@
 const admin = require('firebase-admin');
+const crypto = require('crypto');
 
 if (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 && !admin.apps.length) {
   try {
@@ -9,6 +10,61 @@ if (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64 && !admin.apps.length) {
   } catch (error) {
     console.error('user-sync Firebase init error:', error.message);
   }
+}
+
+async function externalizeDataUri(db, val) {
+  if (typeof val !== 'string' || !val.startsWith('data:image/')) return val;
+  const match = val.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+  if (!match) return val;
+  try {
+    const mimeType = match[1];
+    const b64 = match[2];
+    const hash = crypto.createHash('sha1').update(b64).digest('hex').slice(0, 24);
+    const ref = db.collection('user_media').doc(hash);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      await ref.set({ mimeType, b64, updatedAt: new Date().toISOString() });
+    }
+    return `/api/user-sync?media=${hash}`;
+  } catch (_) {
+    return val;
+  }
+}
+
+async function externalizeProductMedia(db, prod) {
+  if (!prod || typeof prod !== 'object') return prod;
+  const copy = { ...prod };
+  if (typeof copy.imageUrl === 'string' && copy.imageUrl.startsWith('data:image/')) {
+    copy.imageUrl = await externalizeDataUri(db, copy.imageUrl);
+  }
+  if (typeof copy.image === 'string' && copy.image.startsWith('data:image/')) {
+    copy.image = await externalizeDataUri(db, copy.image);
+  }
+  if (Array.isArray(copy.images)) {
+    copy.images = await Promise.all(copy.images.map(u => externalizeDataUri(db, u)));
+  }
+  if (Array.isArray(copy.offers)) {
+    copy.offers = await Promise.all(copy.offers.map(async o => {
+      if (!o || typeof o !== 'object') return o;
+      if (typeof o.imageUrl === 'string' && o.imageUrl.startsWith('data:image/')) {
+        return { ...o, imageUrl: await externalizeDataUri(db, o.imageUrl) };
+      }
+      return o;
+    }));
+  }
+  return copy;
+}
+
+async function externalizeStorefrontMedia(db, sf) {
+  if (!sf || typeof sf !== 'object') return sf;
+  const copy = { ...sf };
+  if (typeof copy.profilePictureUrl === 'string' && copy.profilePictureUrl.startsWith('data:image/')) {
+    copy.profilePictureUrl = await externalizeDataUri(db, copy.profilePictureUrl);
+  }
+  if (typeof copy.heroImageUrl === 'string' && copy.heroImageUrl.startsWith('data:image/')) {
+    copy.heroImageUrl = await externalizeDataUri(db, copy.heroImageUrl);
+  }
+  return copy;
 }
 
 function normalizeEmailKey(email) {
@@ -84,6 +140,18 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === 'GET') {
+      if (req.query?.media) {
+        const mediaId = String(req.query.media || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!mediaId) return res.status(404).end();
+        const mSnap = await db.collection('user_media').doc(mediaId).get();
+        if (!mSnap.exists) return res.status(404).end();
+        const mData = mSnap.data() || {};
+        const buf = Buffer.from(String(mData.b64 || ''), 'base64');
+        res.setHeader('Content-Type', mData.mimeType || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        return res.status(200).send(buf);
+      }
+
       if (req.query?.storeKey) {
         const key = String(req.query.storeKey).trim();
         const reqRole = String(req.query.role || '').toLowerCase() === 'vendeur' ? 'vendeur' : 'affilie';
@@ -219,17 +287,22 @@ module.exports = async (req, res) => {
             }
           });
         } catch (_) {}
-        const rankedProducts = Array.from(allMap.values()).sort((a, b) => {
+        const rankedProductsRaw = Array.from(allMap.values()).sort((a, b) => {
           const scoreB = (Number(b.salesCount || 0) * 10) + Number(b.clicks || 0) + Number(b.views || 0);
           const scoreA = (Number(a.salesCount || 0) * 10) + Number(a.clicks || 0) + Number(a.views || 0);
           if (scoreB !== scoreA) return scoreB - scoreA;
           return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
         });
-        const rankedStores = Array.from(storesMap.values()).sort((a, b) => {
+        const rankedProducts = await Promise.all(rankedProductsRaw.map(p => externalizeProductMedia(db, p)));
+        const rankedStoresRaw = Array.from(storesMap.values()).sort((a, b) => {
           const scoreB = (Number(b.salesCount || 0) * 10) + Number(b.visitsCount || 0) + Number(b.productsCount || 0);
           const scoreA = (Number(a.salesCount || 0) * 10) + Number(a.visitsCount || 0) + Number(a.productsCount || 0);
           return scoreB - scoreA;
         });
+        const rankedStores = await Promise.all(rankedStoresRaw.map(async s => ({
+          ...s,
+          avatar: await externalizeDataUri(db, s.avatar)
+        })));
         return res.status(200).json({
           ok: true,
           products: rankedProducts,
@@ -245,7 +318,13 @@ module.exports = async (req, res) => {
       if (!snap.exists) {
         return res.status(200).json({ ok: true, data: null });
       }
-      return res.status(200).json({ ok: true, data: snap.data() });
+      const d = snap.data() || {};
+      if (Array.isArray(d.affiliateProducts)) d.affiliateProducts = await Promise.all(d.affiliateProducts.map(p => externalizeProductMedia(db, p)));
+      if (Array.isArray(d.vendorProducts)) d.vendorProducts = await Promise.all(d.vendorProducts.map(p => externalizeProductMedia(db, p)));
+      if (d.storefront) d.storefront = await externalizeStorefrontMedia(db, d.storefront);
+      if (d.storefront_vendeur) d.storefront_vendeur = await externalizeStorefrontMedia(db, d.storefront_vendeur);
+      if (d.storefront_affilie) d.storefront_affilie = await externalizeStorefrontMedia(db, d.storefront_affilie);
+      return res.status(200).json({ ok: true, data: d });
     }
 
     if (req.method === 'POST') {
@@ -371,18 +450,18 @@ module.exports = async (req, res) => {
 
       const roleNorm = String(storefrontRole || '').toLowerCase();
       if (storefront_vendeur && typeof storefront_vendeur === 'object') {
-        payload.storefront_vendeur = mergeStorefront(existing.storefront_vendeur, storefront_vendeur);
+        payload.storefront_vendeur = await externalizeStorefrontMedia(db, mergeStorefront(existing.storefront_vendeur, storefront_vendeur));
       }
       if (storefront_affilie && typeof storefront_affilie === 'object') {
-        payload.storefront_affilie = mergeStorefront(existing.storefront_affilie, storefront_affilie);
+        payload.storefront_affilie = await externalizeStorefrontMedia(db, mergeStorefront(existing.storefront_affilie, storefront_affilie));
       }
       if (storefront && typeof storefront === 'object') {
         if (roleNorm === 'vendeur') {
-          payload.storefront_vendeur = mergeStorefront(existing.storefront_vendeur, storefront);
+          payload.storefront_vendeur = await externalizeStorefrontMedia(db, mergeStorefront(existing.storefront_vendeur, storefront));
         } else if (roleNorm === 'affilie') {
-          payload.storefront_affilie = mergeStorefront(existing.storefront_affilie, storefront);
+          payload.storefront_affilie = await externalizeStorefrontMedia(db, mergeStorefront(existing.storefront_affilie, storefront));
         } else {
-          payload.storefront = mergeStorefront(existing.storefront, storefront);
+          payload.storefront = await externalizeStorefrontMedia(db, mergeStorefront(existing.storefront, storefront));
         }
       }
 
@@ -391,21 +470,23 @@ module.exports = async (req, res) => {
       }
 
       if (Array.isArray(affiliateProducts) || deletedProductId || normDelName) {
-        payload.affiliateProducts = mergeProductsByIdOrName(
+        const mergedAffRaw = mergeProductsByIdOrName(
           existing.affiliateProducts || [],
           affiliateProducts || [],
           deletedIds,
           deletedNames
         );
+        payload.affiliateProducts = await Promise.all(mergedAffRaw.map(p => externalizeProductMedia(db, p)));
       }
 
       if (Array.isArray(vendorProducts) || deletedProductId || normDelName) {
-        payload.vendorProducts = mergeProductsByIdOrName(
+        const mergedVenRaw = mergeProductsByIdOrName(
           existing.vendorProducts || [],
           vendorProducts || [],
           deletedIds,
           deletedNames
         );
+        payload.vendorProducts = await Promise.all(mergedVenRaw.map(p => externalizeProductMedia(db, p)));
       }
 
       await docRef.set(payload, { merge: true });

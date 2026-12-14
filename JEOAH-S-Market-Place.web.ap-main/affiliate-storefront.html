@@ -753,8 +753,8 @@
                             </div>
                         ` : ''}
                         <div>
-                            <div class="relative h-36 sm:h-40 rounded-xl bg-slate-100 overflow-hidden">
-                                <img id="prod-img-${esc(p.id)}" src="${esc(mainImg)}" alt="${esc(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.src='/public/assets/logo.png'">
+                            <div class="relative h-36 sm:h-40 rounded-xl bg-white overflow-hidden flex items-center justify-center p-1">
+                                <img id="prod-img-${esc(p.id)}" src="${esc(mainImg)}" alt="${esc(p.name)}" class="w-full h-full object-contain group-hover:scale-105 transition duration-300" onerror="this.src='/public/assets/logo.png'">
                                 ${(showBadge && p.badge) ? `<span class="absolute top-2 left-2 bg-pink-600 text-white text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm">${esc(p.badge)}</span>` : ''}
                                 ${hasMultiplePhotos ? `<span class="absolute bottom-2 right-2 bg-black/65 text-white text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fas fa-images mr-1"></i>${imgs.length} photos</span>` : ''}
                             </div>

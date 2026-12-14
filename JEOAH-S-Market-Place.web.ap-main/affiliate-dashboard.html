@@ -871,11 +871,15 @@
             try {
                 const syncAcc = JSON.parse(localStorage.getItem('jeoahs_auth_user') || 'null');
                 if (syncAcc?.email) {
-                    fetch('/api/user-sync', {
+                    const syncResp = await fetch('/api/user-sync', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ email: syncAcc.email, affiliateProducts: [prod] })
-                    }).catch(() => {});
+                    });
+                    const syncJson = await syncResp.json().catch(() => null);
+                    if (syncJson?.ok && Array.isArray(syncJson.data?.affiliateProducts)) {
+                        try { localStorage.setItem('jeoahs_affiliate_products', JSON.stringify(syncJson.data.affiliateProducts)); } catch (_) {}
+                    }
                 }
             } catch (_) {}
             if (typeof window.renderAffiliateJeoahStudio === 'function') window.renderAffiliateJeoahStudio();

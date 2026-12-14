@@ -676,8 +676,8 @@
         return `
           <article class="rounded-2xl border border-slate-100 bg-white hover:shadow-lg transition overflow-hidden flex flex-col justify-between group">
             <div>
-              <div onclick="openProductDetailModal('${esc(p.id)}')" class="relative h-36 bg-slate-100 overflow-hidden cursor-pointer">
-                <img src="${esc(img)}" alt="${esc(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="this.src='/public/assets/logo.png'">
+              <div onclick="openProductDetailModal('${esc(p.id)}')" class="relative h-36 sm:h-40 bg-white overflow-hidden cursor-pointer flex items-center justify-center p-1.5">
+                <img src="${esc(img)}" alt="${esc(p.name)}" class="w-full h-full object-contain group-hover:scale-105 transition duration-300" onerror="this.src='/public/assets/logo.png'">
                 ${p.discount ? `<span class="absolute top-2 left-2 bg-pink-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">${esc(p.discount)}</span>` : ''}
                 ${hasVideo ? `<span title="Vidéo produit disponible" class="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-white/95 text-slate-900 shadow flex items-center justify-center text-[10px]"><i class="fas fa-play ml-0.5"></i></span>` : ''}
                 <button type="button" onclick="event.stopPropagation(); addToCartFromShowcase('${esc(p.id)}')" title="Ajouter au panier" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/90 text-pink-600 hover:bg-pink-600 hover:text-white flex items-center justify-center text-xs shadow transition">
@@ -1146,11 +1146,14 @@
         return Boolean(nm && deletedNames.has(nm));
       };
 
-      // Chargement serveur public universel EN PREMIER (synchronise suppressions & stats sur jeoahs.com ET jeoahsmarketplace.com)
+      // Chargement serveur public universel EN PREMIER (synchronise suppressions, images & stats sur jeoahs.com ET jeoahsmarketplace.com)
+      let serverSyncOk = false;
+      let serverProducts = [];
       try {
         const centralRes = await fetch('/api/user-sync?scope=central', { cache: 'no-store' });
         const centralJson = await centralRes.json().catch(() => null);
         if (centralJson?.ok) {
+          serverSyncOk = true;
           (centralJson.deletedIds || []).forEach(id => deletedIds.add(String(id)));
           (centralJson.deletedNames || []).forEach(nm => {
             const clean = String(nm || '').trim().toLowerCase();
@@ -1158,17 +1161,29 @@
           });
           if (Array.isArray(centralJson.stores)) cloudStores = centralJson.stores;
           if (Array.isArray(centralJson.products)) {
-            centralJson.products.filter(p => hasActivePlan(p) && !isDeletedItem(p)).forEach(p => byId.set(String(p.id), p));
+            serverProducts = centralJson.products.filter(p => hasActivePlan(p) && !isDeletedItem(p));
+            serverProducts.forEach(p => byId.set(String(p.id), p));
           }
         }
       } catch (_) {}
 
-      // Nettoyer jeoahs_central_products des articles supprimés pour qu'ils ne réapparaissent jamais
+      // Synchroniser jeoahs_central_products avec le cloud pour éviter les cartes fantômes d'un ancien cache mobile/laptop
       try {
         const localCentralRaw = JSON.parse(localStorage.getItem('jeoahs_central_products') || '[]');
-        const cleanedLocal = (Array.isArray(localCentralRaw) ? localCentralRaw : []).filter(p => hasActivePlan(p) && !isDeletedItem(p) && isRealDisplayProduct(p));
-        localStorage.setItem('jeoahs_central_products', JSON.stringify(cleanedLocal));
-        cleanedLocal.forEach(p => { if (!byId.has(String(p.id))) byId.set(String(p.id), p); });
+        const arr = Array.isArray(localCentralRaw) ? localCentralRaw : [];
+        if (serverSyncOk) {
+          const freshLocalOnly = arr.filter(p => {
+            if (!p || !hasActivePlan(p) || isDeletedItem(p) || !isRealDisplayProduct(p)) return false;
+            const ageMs = Date.now() - (Date.parse(p.createdAt || '') || 0);
+            return ageMs >= 0 && ageMs < 180000;
+          });
+          freshLocalOnly.forEach(p => { if (!byId.has(String(p.id))) byId.set(String(p.id), p); });
+          try { localStorage.setItem('jeoahs_central_products', JSON.stringify(serverProducts.slice(0, 40))); } catch (_) {}
+        } else {
+          const cleanedLocal = arr.filter(p => hasActivePlan(p) && !isDeletedItem(p) && isRealDisplayProduct(p));
+          localStorage.setItem('jeoahs_central_products', JSON.stringify(cleanedLocal));
+          cleanedLocal.forEach(p => { if (!byId.has(String(p.id))) byId.set(String(p.id), p); });
+        }
       } catch (_) {}
 
       try {

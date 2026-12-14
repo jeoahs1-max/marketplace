@@ -69,10 +69,13 @@ async function extractVisualSearchPlan(productName, productImage) {
   const apiKey = String(process.env.OPENAI_API_KEY || '').trim();
   if (!apiKey) return fallback;
 
+  const absSourceImage = (typeof productImage === 'string' && productImage.startsWith('/api/user-sync?media='))
+    ? `https://www.jeoahs.com${productImage}`
+    : productImage;
   const hasImage =
-    typeof productImage === 'string' &&
-    (productImage.startsWith('http://') || productImage.startsWith('https://') || productImage.startsWith('data:image/')) &&
-    !productImage.includes('/assets/logo.png');
+    typeof absSourceImage === 'string' &&
+    (absSourceImage.startsWith('http://') || absSourceImage.startsWith('https://') || absSourceImage.startsWith('data:image/')) &&
+    !absSourceImage.includes('/assets/logo.png');
 
   const userContent = [
     {
@@ -83,13 +86,13 @@ async function extractVisualSearchPlan(productName, productImage) {
   if (hasImage) {
     userContent.push({
       type: 'image_url',
-      image_url: { url: productImage, detail: 'high' }
+      image_url: { url: absSourceImage, detail: 'low' }
     });
   }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6500);
+    const timer = setTimeout(() => controller.abort(), 3800);
     const resp = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       signal: controller.signal,
@@ -209,8 +212,12 @@ function buildRangeAndModels(ranked = []) {
 
 async function verifyImagesBatchWithVision(sourceTitle, sourceImage, brand, candidates = []) {
   const apiKey = String(process.env.OPENAI_API_KEY || '').trim();
-  const hasSourceImg = typeof sourceImage === 'string' && (sourceImage.startsWith('http://') || sourceImage.startsWith('https://') || sourceImage.startsWith('data:image/')) && !sourceImage.includes('/assets/logo.png');
+  const absSource = (typeof sourceImage === 'string' && sourceImage.startsWith('/api/user-sync?media='))
+    ? `https://www.jeoahs.com${sourceImage}`
+    : sourceImage;
+  const hasSourceImg = typeof absSource === 'string' && (absSource.startsWith('http://') || absSource.startsWith('https://') || absSource.startsWith('data:image/')) && !absSource.includes('/assets/logo.png');
   const validItems = candidates
+    .slice(0, 6)
     .map((c, idx) => ({ ...c, _batchIdx: idx }))
     .filter(c => typeof c.imageUrl === 'string' && (c.imageUrl.startsWith('http://') || c.imageUrl.startsWith('https://')));
 
@@ -221,48 +228,58 @@ async function verifyImagesBatchWithVision(sourceTitle, sourceImage, brand, cand
   const content = [
     {
       type: 'text',
-      text: `Compare VISUELLEMENT l'IMAGE SOURCE (première image ci-dessous) avec chaque IMAGE CANDIDATE (#0 à #${validItems.length - 1}).
+      text: `Compare VISUELLEMENT l'IMAGE SOURCE (première image) avec chaque IMAGE CANDIDATE (#0 à #${validItems.length - 1}).
 Produit source : "${String(sourceTitle || '').slice(0, 140)}"${brand ? ` (Marque : ${brand})` : ''}.
-RÈGLE STRICTE :
-- Garde uniquement les candidats qui représentent le MÊME produit ou un modèle visuellement quasi-identique (même forme d'objet, même usage exact, même format : par ex. des écouteurs intra-auriculaires compacts dans un boîtier vs PAS un gros casque tour-de-cou ni une caméra/lunettes ; un kit multi-pièces de massage en bois vs PAS un simple rouleau seul ni un autre objet).
-- Si la marque source (${brand || 'spécifique'}) est connue et qu'un candidat a des fonctions incompatibles (ex: "1080P Camera" quand la source n'a pas de caméra), REJETTE-LE absolument !
-- Classe validIndices du MEILLEUR match visuel (et même marque/modèle si présent) au moins proche. Si AUCUN candidat ne correspond visuellement, retourne "validIndices": [].
+Classe chaque candidat en 3 catégories :
+1. "exactIndices" : le MÊME produit ou modèle visuellement quasi-identique (même forme d'objet, même type, même format).
+2. "similarIndices" : produit du MÊME TYPE D'USAGE EXACT d'une autre marque ou autre couleur/emballage (ex: un autre gel douche 3-en-1 homme face à Suave 3-en-1, un autre kit/outil de massage en bois face à un kit de massage en bois, un autre écouteur sans fil intra-auriculaire dans un boîtier face à JBL earbuds).
+3. "rejectIndices" : objet INCOMPATIBLE / HORS-SUJET (ex: casque tour-de-cou avec caméra IA 1080P face à de simples écouteurs intra-auriculaires, taille-crayon face à un kit de massage, housse vide seule, lampe de travail).
 Candidats :\n${validItems.map((it, i) => `#${i} [${it.platform} | ${it.price || ''}] ${String(it.title || '').slice(0, 95)}`).join('\n')}
-Réponds STRICTEMENT en JSON : {"validIndices":[0,...],"rejectedReasons":{"1":"raison courte"}}`
+Réponds STRICTEMENT en JSON : {"exactIndices":[...],"similarIndices":[...],"rejectIndices":[...]}`
     },
-    { type: 'image_url', image_url: { url: sourceImage, detail: 'low' } },
+    { type: 'image_url', image_url: { url: absSource, detail: 'low' } },
     ...validItems.map(it => ({ type: 'image_url', image_url: { url: it.imageUrl, detail: 'low' } }))
   ];
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 3800);
     const resp = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       signal: controller.signal,
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'gpt-4o-mini',
-        max_completion_tokens: 220,
+        max_completion_tokens: 180,
         response_format: { type: 'json_object' },
         messages: [
           {
             role: 'system',
-            content: 'Tu es un contrôleur visuel e-commerce très strict. Ne valide jamais une photo d\'un produit différent ou d\'un modèle incompatible juste parce qu\'il partage un mot générique.'
+            content: 'Tu es JEOAH Vision. Tu privilégies les exactIndices, tu conserves les similarIndices (même catégorie d\'objet d\'une autre marque), et tu rejettes uniquement les objets incompatibles ou hors-sujet.'
           },
           { role: 'user', content }
         ]
       })
     });
     clearTimeout(timer);
+    if (!resp.ok) return candidates.map((_, idx) => idx);
     const data = await resp.json().catch(() => null);
     const parsed = JSON.parse(data?.choices?.[0]?.message?.content || '{}');
-    if (Array.isArray(parsed?.validIndices)) {
-      return parsed.validIndices
-        .map(n => Number(n))
-        .filter(n => Number.isInteger(n) && n >= 0 && n < validItems.length)
-        .map(n => validItems[n]._batchIdx);
+    const exact = Array.isArray(parsed?.exactIndices) ? parsed.exactIndices.map(Number) : [];
+    const similar = Array.isArray(parsed?.similarIndices) ? parsed.similarIndices.map(Number) : [];
+    const rejected = new Set(Array.isArray(parsed?.rejectIndices) ? parsed.rejectIndices.map(Number) : []);
+    const ordered = [...new Set([...exact, ...similar])]
+      .filter(n => Number.isInteger(n) && n >= 0 && n < validItems.length && !rejected.has(n));
+
+    if (ordered.length) {
+      return ordered.map(n => validItems[n]._batchIdx);
     }
+    // Si exact + similar + rejected sont tous vides (JSON incomplet), ne pas jeter les résultats valides
+    if (!exact.length && !similar.length && !rejected.size) {
+      return candidates.map((_, idx) => idx);
+    }
+    // Seulement si tous ont été explicitement rejetés : retourner []
+    return [];
   } catch (_) {}
   return candidates.map((_, idx) => idx);
 }
@@ -314,7 +331,7 @@ async function queryAliExpressLive(plan, sourceTitle, trackingId = 'default', de
   const effectiveTracking = String(trackingId || 'default').trim() || 'default';
   let collected = [];
 
-  for (const q of queries.slice(0, 4)) {
+  for (const q of queries.slice(0, 3)) {
     let items = await fetchAliExpressOnce(q, effectiveTracking, 'EN', debug);
     if (!items.length && effectiveTracking !== 'default') {
       items = await fetchAliExpressOnce(q, 'default', 'EN', debug);
@@ -345,7 +362,7 @@ async function queryAliExpressLive(plan, sourceTitle, trackingId = 'default', de
         .sort((a, b) => b.score - a.score);
 
       collected = collected.concat(scored);
-      if (collected.length >= 12 && scored[0]?.score >= 12) break;
+      if (collected.length >= 6 && scored[0]?.score >= 9) break;
     }
   }
 

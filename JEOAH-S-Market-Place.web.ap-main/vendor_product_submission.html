@@ -341,11 +341,17 @@
                 } catch (_) {}
             }
             if (account?.email) {
-                fetch('/api/user-sync', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: account.email, vendorProducts: [productData] })
-                }).catch(() => {});
+                try {
+                    const syncResp = await fetch('/api/user-sync', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: account.email, vendorProducts: [productData] })
+                    });
+                    const syncJson = await syncResp.json().catch(() => null);
+                    if (syncJson?.ok && Array.isArray(syncJson.data?.vendorProducts)) {
+                        try { localStorage.setItem('jeoahs_vendor_products', JSON.stringify(syncJson.data.vendorProducts)); } catch (_) {}
+                    }
+                } catch (_) {}
             }
 
             showCustomModal("Succès", `Le produit "${name}" (${photos.length} photo(s) · ${price} ${currency} ≈ $${priceUsd} USD) a été enregistré dans votre vitrine !`);
