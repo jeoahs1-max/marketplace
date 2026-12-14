@@ -188,10 +188,15 @@ async function resolveAmazonShortUrl(inputUrl) {
 async function probeAmazonAsinImage(asin) {
   if (!asin) return '';
   const candidates = [
+    `https://images-na.ssl-images-amazon.com/images/P/${asin}.01._SL1500_.jpg`,
+    `https://m.media-amazon.com/images/P/${asin}.01._SL1500_.jpg`,
+    `https://ws-na.amazon-adsystem.com/widgets/q?_encoding=UTF8&ASIN=${asin}&Format=_SL1500_&ID=AsinImage&MarketPlace=US&ServiceVersion=20070822`,
     `https://images-na.ssl-images-amazon.com/images/P/${asin}.01.LZZZZZZZ.jpg`,
     `https://m.media-amazon.com/images/P/${asin}.01._SCLZZZZZZZ_.jpg`,
     `https://ws-na.amazon-adsystem.com/widgets/q?_encoding=UTF8&ASIN=${asin}&Format=_SL500_&ID=AsinImage&MarketPlace=US&ServiceVersion=20070822`
   ];
+  let bestFallback = '';
+  let bestLen = 0;
   for (const cand of candidates) {
     try {
       const imgRes = await fetch(cand, {
@@ -204,18 +209,35 @@ async function probeAmazonAsinImage(asin) {
       const ctype = String(imgRes.headers.get('content-type') || '').toLowerCase();
       if (!ctype.startsWith('image/')) continue;
       const buf = await imgRes.buffer();
-      // Rejeter les pixels transparents 1x1 (~43-900 octets) renvoyés par Amazon quand l'ASIN n'a pas d'image legacy
-      if (buf && buf.length > 2200) {
+      if (buf && buf.length > 14000) {
         return cand;
+      }
+      if (buf && buf.length > 2200 && buf.length > bestLen) {
+        bestLen = buf.length;
+        bestFallback = cand;
       }
     } catch (_) {}
   }
-  return '';
+  return bestFallback;
+}
+
+function upgradeAmazonImageToHD(src) {
+  let s = String(src || '').trim();
+  if (!s) return '';
+  if (/(?:media-amazon|ssl-images-amazon)\.com\/images\/[IP]\//i.test(s)) {
+    // Transformer les vignettes floues (._SX160_, ._AC_US200_, ._SS100_, ._CR0,0,200,200_) en image HD 1500px
+    s = s.replace(/\._[^/.]+_\.(jpg|jpeg|png|webp)$/i, '._AC_SL1500_.$1');
+  }
+  if (s.includes('amazon-adsystem.com/widgets/q')) {
+    s = s.replace(/Format=_SL\d+_/i, 'Format=_SL1500_');
+  }
+  return s;
 }
 
 function normalizeAliImage(src) {
   let s = String(src || '').trim().replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
   if (s.startsWith('//')) s = 'https:' + s;
+  s = s.replace(/_\d+x\d+[^/.]*\.(jpg|jpeg|png|webp)$/i, '.$1');
   return s;
 }
 
@@ -451,9 +473,13 @@ function decodeEntities(str) {
 function getTitle(html) {
   const match = html.match(/<span[^>]+id=["']productTitle["'][^>]*>([\s\S]*?)<\/span>/i) ||
                 html.match(/<h1[^>]+id=["']title["'][^>]*>([\s\S]*?)<\/h1>/i) ||
+                html.match(/<meta[^>]+name=["']title["'][^>]+content=["']([^"']*)["'][^>]*>/i) ||
                 html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   let title = decodeEntities(match?.[1]?.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() || '');
-  title = title.replace(/: Amazon\.[a-z.]+.*$/i, '').replace(/ - Amazon\.[a-z.]+.*$/i, '').trim();
+  title = title
+    .replace(/^Amazon\.[a-z.]+\s*:\s*/i, '')
+    .replace(/\s*[:\-]\s*Amazon\.[a-z.]+.*$/i, '')
+    .trim();
   return title;
 }
 
@@ -618,12 +644,22 @@ module.exports = async (req, res) => {
         }
       }
 
-      // 3. Fallback CDN image par ASIN (vérifié par GET réel > 2.2 Ko pour éviter les pixels 1x1 et le bug content-length HEAD)
+      // 3. Fallback CDN image par ASIN (vérifié par GET réel > 14 Ko pour HD, sinon > 2.2 Ko)
       if (!image && asin) {
         image = await probeAmazonAsinImage(asin);
         if (image && source === 'amazon') source = 'amazon-asin-cdn';
       }
+      if (image) {
+        image = upgradeAmazonImageToHD(image);
+      }
 
+      if (!name && description) {
+        const mBuy = description.match(/^Buy\s+(.+?)(?:\s+on\s+Amazon\.[a-z.]+\b|\s*\||\s*✓|$)/i);
+        const candTitle = (mBuy?.[1] || description.split('|')[0]).trim();
+        if (candTitle && candTitle.length >= 4 && !/^(amazon\.|free shipping)/i.test(candTitle)) {
+          name = candTitle.slice(0, 140);
+        }
+      }
       if (!name && urlSlugTitle) name = urlSlugTitle;
       if (!description && name) description = name;
 
@@ -700,27 +736,24 @@ module.exports = async (req, res) => {
 
     // Fallback image officiel Amazon par ASIN si la page HTML était protégée anti-bot
     if (!finalImg && isAmazon && asin) {
-      const asinImgCandidates = [
-        `https://images-na.ssl-images-amazon.com/images/P/${asin}.01.LZZZZZZZ.jpg`,
-        `https://ws-na.amazon-adsystem.com/widgets/q?_encoding=UTF8&ASIN=${asin}&Format=_SL500_&ID=AsinImage&MarketPlace=US&ServiceVersion=20070822`
-      ];
-      for (const cand of asinImgCandidates) {
-        try {
-          const headRes = await fetch(cand, { method: 'HEAD', timeout: 4000 });
-          const len = Number(headRes.headers.get('content-length') || 0);
-          if (headRes.ok && len > 2500) {
-            finalImg = cand;
-            break;
-          }
-        } catch (_) {}
-      }
+      finalImg = await probeAmazonAsinImage(asin);
+    }
+    if (finalImg) {
+      finalImg = upgradeAmazonImageToHD(finalImg);
     }
 
     let title = decodeEntities((html ? getTitle(html) : '') || jsonLd.name || (html ? getMeta(html, ['og:title', 'twitter:title']) : ''));
-    if (!title || /^(amazon\.com|robot check|sorry!|page not found|503|access denied)$/i.test(title.trim())) {
+    if (!title || /^(amazon\.[a-z.]+|robot check|sorry!|page not found|503|access denied)$/i.test(title.trim())) {
       title = urlSlugTitle || '';
     }
     const desc = decodeEntities(jsonLd.description || (html ? getMeta(html, ['og:description', 'description', 'twitter:description']) : ''));
+    if (!title && desc) {
+      const mBuy = desc.match(/^Buy\s+(.+?)(?:\s+on\s+Amazon\.[a-z.]+\b|\s*\||\s*✓|$)/i);
+      const candTitle = (mBuy?.[1] || desc.split('|')[0]).trim();
+      if (candTitle && candTitle.length >= 4 && !/^(amazon\.|free shipping)/i.test(candTitle)) {
+        title = candTitle.slice(0, 140);
+      }
+    }
     const price = amazonPrice || jsonLd.price || (html ? getMeta(html, ['product:price:amount', 'og:price:amount']) : '');
 
     return res.status(200).json({

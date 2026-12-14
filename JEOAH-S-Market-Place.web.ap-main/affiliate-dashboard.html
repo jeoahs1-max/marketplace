@@ -302,7 +302,17 @@
                         }
                     });
 
-                    const finalName = document.getElementById('product-name-input').value.trim() || `Offre ${detectedPlatform}`;
+                    const rawDesc = document.getElementById('product-description-input').value.trim();
+                    let derivedName = document.getElementById('product-name-input').value.trim();
+                    if (!derivedName && rawDesc) {
+                        const mBuy = rawDesc.match(/^Buy\s+(.+?)(?:\s+on\s+Amazon\.[a-z.]+\b|\s*\||\s*✓|$)/i);
+                        const cand = (mBuy?.[1] || rawDesc.split('|')[0]).trim();
+                        if (cand && cand.length >= 4) {
+                            derivedName = cand.slice(0, 140);
+                            document.getElementById('product-name-input').value = derivedName;
+                        }
+                    }
+                    const finalName = derivedName || `Offre ${detectedPlatform}`;
                     const hookEl = document.getElementById('product-hook-input');
                     if (hookEl && (isNewUrl || !hookEl.value.trim())) {
                         hookEl.value = `🔥 Coup de cœur ${detectedPlatform} : ${finalName}`;
@@ -538,8 +548,8 @@
                         <p>${trendAdvice.verdictDetail}</p>
                         ${trendAdvice.multiNote ? `<p class="text-[11px] opacity-90"><i class="fas fa-layer-group mr-1"></i> ${trendAdvice.multiNote}</p>` : ''}
                     </div>
-                    <div class="relative aspect-[16/9] max-h-72 w-full overflow-hidden bg-slate-100 flex items-center justify-center">
-                        <img id="pending-preview-img" src="${productImage}" alt="${productName.replace(/"/g, '&quot;')}" class="h-full w-full object-contain bg-white" onerror="this.src='/public/assets/logo.png'">
+                    <div class="relative aspect-[16/9] max-h-72 w-full overflow-hidden bg-white flex items-center justify-center p-2">
+                        <img id="pending-preview-img" src="${productImage}" alt="${productName.replace(/"/g, '&quot;')}" class="max-h-64 w-auto max-w-full object-contain bg-white" onerror="this.src='/public/assets/logo.png'">
                         <span class="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-indigo-700 shadow">${sourcePlatform}</span>
                         <label class="absolute right-4 bottom-3 cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-slate-900/85 hover:bg-purple-700 text-white px-3 py-1.5 text-xs font-bold shadow transition">
                             <i class="fas fa-camera"></i> Importer / Changer la photo
