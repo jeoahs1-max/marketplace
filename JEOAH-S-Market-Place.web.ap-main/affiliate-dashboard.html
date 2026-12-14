@@ -651,9 +651,15 @@
                             if (enr.liveApi && (enr.price || enr.imageUrl)) {
                                 foundCount++;
                                 if (enr.price) pendingGeneratedProduct.offers[idx].price = enr.price;
+                                if (enr.priceRange) pendingGeneratedProduct.offers[idx].priceRange = enr.priceRange;
                                 if (enr.title) pendingGeneratedProduct.offers[idx].title = enr.title;
                                 if (enr.imageUrl) pendingGeneratedProduct.offers[idx].imageUrl = enr.imageUrl;
                                 if (enr.url) pendingGeneratedProduct.offers[idx].url = enr.url;
+                                if (Array.isArray(enr.alternatives) && enr.alternatives.length) {
+                                    pendingGeneratedProduct.offers[idx].alternatives = enr.alternatives;
+                                }
+                                pendingGeneratedProduct.offers[idx].visuallyVerified = Boolean(enr.visuallyVerified);
+                                pendingGeneratedProduct.offers[idx].liveApi = true;
                                 // Auto-inclure l'offre trouvée par JEOAH (l'utilisateur peut toujours décocher ou changer de variante)
                                 pendingGeneratedProduct.offers[idx].enabled = true;
                                 const chk = document.getElementById(`pending-offer-chk-${idx}`);
