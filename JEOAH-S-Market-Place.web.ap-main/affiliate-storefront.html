@@ -656,25 +656,23 @@
 
         function classifyProductByJeoah(p) {
             const existing = String(p?.category || '').trim();
-            const validOfficial = JEOAH_STORE_CATEGORY_ORDER.find(c => existing && c.toLowerCase() === existing.toLowerCase());
-            if (validOfficial && validOfficial !== 'Autres catégories') return validOfficial;
-
             const offerTitles = Array.isArray(p?.offers) ? p.offers.map(o => o?.title || '').join(' ') : '';
             const text = `${p?.name || ''} ${p?.title || ''} ${p?.slogan || ''} ${p?.hook || ''} ${p?.description || ''} ${offerTitles}`
                 .toLowerCase()
                 .normalize('NFD')
                 .replace(/[\u0300-\u036f]/g, '');
 
-            if (/\b(massage|massager|maderotherap|wood therap|renpho|pistolet de massage|lymphatic|muscle|relax|therap|sante|health|wellness|bien-etre|douleur|medical|posture|vitamin)\b/.test(text)) return 'Santé & Bien-être';
-            if (/\b(levre|lip|lipstick|lip liner|gloss|rouge a levres|crayon a levres|maquillage|makeup|cosmetic|beaute|beauty|skincare|serum|creme|cream|tondeuse|clipper|trimmer|shaver|rasoir|cheveux|hair|barbe|beard|parfum|fragrance|ongle|nail|sourcil|eyebrow|cil|eyelash|savon|soap|huile|visage|face|corps)\b/.test(text)) return 'Beauté & Soins';
-            if (/\b(power bank|powerbank|batterie externe|anker|chargeur|charger|iphone|samsung|galaxy|smartphone|telephone|phone|tablette|tablet|ipad|magsafe|coque telephone)\b/.test(text)) return 'Téléphones & Tablettes';
-            if (/\b(casque|ecouteur|headphone|earbud|airpod|oneodio|speaker|enceinte|audio|studio|hi-fi|micro|camera|webcam|laptop|ordinateur|pc|bluetooth|electronique|electronic|projecteur|gaming|usb|clavier|souris)\b/.test(text)) return 'Électronique';
-            if (/\b(rideau|curtain|drap|bedding|friteuse|air fryer|gourmia|four|oven|breville|assiette|plate|dinnerware|gather|vaisselle|cuisine|kitchen|maison|home|decor|decoration|lampe|meuble|tapis|blender|mixeur|aspirateur)\b/.test(text)) return 'Maison & Décoration';
+            if (/\b(rideau|curtain|drap|bedding|friteuse|air fryer|gourmia|four|oven|breville|assiette|plate|plates|plastic plates|dinnerware|vaisselle|napkin|cutlery|tableware|cuisine|kitchen|maison|home decor|decoration|lampe|meuble|tapis|blender|mixeur|aspirateur)\b/.test(text)) return 'Maison & Décoration';
+            if (/\b(casque|ecouteur|headphone|headphones|earbud|earbuds|airpod|jbl|beats|oneodio|speaker|enceinte|audio|studio|hi-fi|micro|camera|webcam|laptop|ordinateur|pc|bluetooth|electronique|electronic|projecteur|gaming|usb|clavier|souris)\b/.test(text)) return 'Électronique';
+            if (/\b(massage|massager|maderotherap|wood therap|renpho|pistolet de massage|lymphatic|muscle|muscle scraper|therap|medical|posture|vitamin)\b/.test(text)) return 'Santé & Bien-être';
+            if (/\b(levre|lip|lipstick|lip liner|gloss|rouge a levres|crayon a levres|maquillage|makeup|cosmetic|beaute|beauty|skincare|serum|creme|cream|tondeuse|clipper|trimmer|shaver|rasoir|cheveux|hair|perruque|wig|lace front|body wash|shampoo|gel douche|suave|barbe|beard|parfum|fragrance|ongle|nail|sourcil|eyebrow|cil|eyelash|savon|soap|huile|visage)\b/.test(text)) return 'Beauté & Soins';
+            if (/\b(power bank|powerbank|batterie externe|anker|chargeur|charger|iphone|samsung|galaxy|smartphone|tablette|tablet|ipad|magsafe|coque telephone)\b/.test(text)) return 'Téléphones & Tablettes';
             if (/\b(bijou|bijoux|jewelry|montre|watch|collier|necklace|bracelet|bague|ring|earring|boucle|robe|dress|t-shirt|shirt|chemise|pantalon|jean|vetement|chaussure|shoe|sneaker|sandale|sac a main|handbag|lunette|sunglass|mode|fashion)\b/.test(text)) return 'Mode & Accessoires';
             if (/\b(bebe|baby|enfant|kid|jouet|toy|maternite|poussette|couche)\b/.test(text)) return 'Mère & Enfant';
             if (/\b(sport|fitness|yoga|gym|velo|bike|camping|football|running|haltere|musculation)\b/.test(text)) return 'Sports & Loisirs';
             if (/\b(aliment|boisson|cafe|coffee|the|tea|chocolat|epice|snack|nourriture)\b/.test(text)) return 'Alimentation & Boissons';
-            return 'Autres catégories';
+            const validOfficial = JEOAH_STORE_CATEGORY_ORDER.find(c => existing && c.toLowerCase() === existing.toLowerCase());
+            return validOfficial || 'Autres catégories';
         }
 
         function renderStoreCategoryPills() {
@@ -764,8 +762,7 @@
                                 </div>
                             ` : ''}
                             <div class="pt-2.5 px-1">
-                                <span class="inline-block mb-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[9px] font-extrabold">${esc(p.category || 'JEOAH\'S')}</span>
-                                <h3 class="font-bold text-slate-900 text-xs sm:text-sm line-clamp-1">${esc(p.name || 'Produit')}</h3>
+                                <h3 class="font-bold text-slate-900 text-xs sm:text-sm line-clamp-2 leading-snug min-h-[2.25rem]">${esc(p.name || 'Produit')}</h3>
                                 ${p.slogan ? `<p class="text-[11px] text-purple-700 font-semibold line-clamp-1 mt-0.5">${esc(p.slogan)}</p>` : ''}
                                 <p class="text-sm sm:text-base font-black text-slate-900 mt-1">${esc(displayPrice)}</p>
                                 ${offerBadgesHtml}
@@ -812,14 +809,49 @@
             }
 
             if (allContainer) {
-                allContainer.innerHTML = filtered.length
-                    ? filtered.map(p => renderCard(p, true)).join('')
-                    : `<div class="col-span-full py-10 text-center text-slate-500 bg-white rounded-2xl border border-dashed border-purple-200 p-6">
+                if (!filtered.length) {
+                    allContainer.innerHTML = `<div class="py-10 text-center text-slate-500 bg-white rounded-2xl border border-dashed border-purple-200 p-6">
                         <i class="fas fa-store text-3xl text-purple-300 mb-2"></i>
                         <p class="font-bold text-slate-700 text-sm">Votre vitrine est prête !</p>
                         <p class="text-xs text-slate-400 mt-1">Vous n'avez pas encore ajouté de produit. Cliquez ci-dessous pour ajouter votre premier article.</p>
                         <a href="${addProductHref}" class="inline-block mt-3 px-4 py-2 bg-purple-700 text-white font-bold text-xs rounded-xl shadow hover:bg-purple-800">+ Ajouter mon premier produit</a>
                        </div>`;
+                } else if (activeCategory === 'all' && !searchTerm && sortMode === 'popular') {
+                    const grouped = new Map();
+                    filtered.forEach(p => {
+                        const cat = p.category || 'Autres catégories';
+                        const arr = grouped.get(cat) || [];
+                        arr.push(p);
+                        grouped.set(cat, arr);
+                    });
+                    const present = JEOAH_STORE_CATEGORY_ORDER.filter(c => grouped.has(c));
+                    allContainer.innerHTML = present.map((cat, idx) => {
+                        const items = grouped.get(cat) || [];
+                        const rowId = `store-shelf-${idx}`;
+                        return `
+                            <div class="space-y-3 bg-white/70 rounded-2xl border border-slate-100 p-3.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <h3 class="text-sm sm:text-base font-black text-slate-900">${esc(cat)}</h3>
+                                        <span class="text-[11px] font-bold text-slate-400">(${items.length})</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="setCategory('${esc(cat)}')" class="text-xs font-bold text-purple-700 hover:underline">Voir tout ›</button>
+                                        <div class="hidden sm:flex items-center gap-1">
+                                            <button type="button" onclick="document.getElementById('${rowId}').scrollBy({left:-320,behavior:'smooth'})" class="w-6 h-6 rounded-md border border-slate-200 bg-white text-slate-600 text-[10px] flex items-center justify-center"><i class="fas fa-chevron-left"></i></button>
+                                            <button type="button" onclick="document.getElementById('${rowId}').scrollBy({left:320,behavior:'smooth'})" class="w-6 h-6 rounded-md border border-slate-200 bg-white text-slate-600 text-[10px] flex items-center justify-center"><i class="fas fa-chevron-right"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="${rowId}" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                                    ${items.map(p => renderCard(p, true)).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    allContainer.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">${filtered.map(p => renderCard(p, true)).join('')}</div>`;
+                }
             }
         }
 
@@ -1630,7 +1662,7 @@
                         </select>
                     </div>
 
-                    <div id="all-products-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+                    <div id="all-products-grid" class="space-y-6"></div>
                 </section>
 
             </div>
